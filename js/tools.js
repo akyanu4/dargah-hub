@@ -65,11 +65,12 @@
     return {
       title: 'Qibla',
       html: '<div class="box center"><div class="muted">From ' + esc(l.name) + '</div><div class="big">' + Math.round(b) + '° ' + esc(Core.compassPoint(b)) + '</div><div class="muted">' + km.toLocaleString() + ' km to the Kaaba</div></div>' +
+        '<div class="box"><div class="muted">Your place</div>' + citySelect() + '<button class="btn ghost full" id="qgps" type="button">📍 Use my location</button><div class="muted center" id="qgpsMsg"></div></div>' +
         '<div class="compass" id="cmp"><div class="ring" id="qring"><span class="n">N</span></div><div class="needle" id="ndl" style="transform:rotate(' + b + 'deg)"></div><div class="kaaba">🕋</div></div>' +
         '<div class="qread center" id="qread" aria-live="polite">' + Math.round(b) + '° ' + esc(Core.compassPoint(b)) + '</div>' +
         '<div class="qcal muted center" id="qcal" hidden>∞ Wave your phone in a figure 8 to calibrate the compass</div>' +
         '<button class="btn full" id="cmpBtn" type="button">Turn on the compass</button><div class="muted center" id="cmpMsg">Hold your phone flat and keep it away from magnets and metal. Without the compass, face ' + Math.round(b) + '° from north.</div>',
-      bind: function (el) {
+      bind: function (el, redraw) {
         var ndl = el.querySelector('#ndl'), msg = el.querySelector('#cmpMsg'), ring = el.querySelector('#qring'), cmp = el.querySelector('#cmp'),
             rd = el.querySelector('#qread'), cal = el.querySelector('#qcal'), btn = el.querySelector('#cmpBtn');
         var heading = null, rot = 0, gotAbs = false, raf = 0, jumps = 0, lastRaw = null, wasAligned = false, calT = 0, iv = 0;
@@ -112,6 +113,14 @@
           if (!D) { msg.textContent = 'This device has no compass. Face ' + Math.round(b) + '° from north.'; return; }
           if (typeof D.requestPermission === 'function') D.requestPermission().then(function (r) { if (r === 'granted') start(); else msg.textContent = 'Compass permission was not given. You can allow it in the browser settings.'; }).catch(function () { msg.textContent = 'Tap "Turn on the compass" to start.'; });
           else start();
+        }
+        function relocate() { stop(); redraw(); }
+        el.querySelector('#cty').addEventListener('change', function (e) { var c = (Cities.LIST.filter(function (x) { return x[0] === e.target.value; })[0]); if (c) { sset('hub_loc', { name: c[0], lat: c[1], lon: c[2], tz: c[3] }); relocate(); } });
+        function gps() { var gm = el.querySelector('#qgpsMsg'); gm.textContent = 'Finding your location…'; locate(function (err) { if (err) gm.textContent = err; else relocate(); }); }
+        el.querySelector('#qgps').addEventListener('click', gps);
+        if (!sget('hub_loc', null) && navigator.geolocation) {   // first visit: ask once for the real location (a city from the list is used meanwhile)
+          var go = function () { gps(); };
+          if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function (p) { if (p.state !== 'denied') go(); }, go); else go();
         }
         btn.addEventListener('click', ask);
         var D0 = root.DeviceOrientationEvent;
