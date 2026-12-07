@@ -59,23 +59,63 @@
       }
     };
   }
+  var qOn = null;   // the active compass listener, so opening Qibla again never stacks listeners
   function qibla() {
     var l = loc(), b = Core.qiblaBearing(l.lat, l.lon), km = Math.round(Core.distanceKm(l.lat, l.lon));
     return {
       title: 'Qibla',
       html: '<div class="box center"><div class="muted">From ' + esc(l.name) + '</div><div class="big">' + Math.round(b) + '° ' + esc(Core.compassPoint(b)) + '</div><div class="muted">' + km.toLocaleString() + ' km to the Kaaba</div></div>' +
-        '<div class="compass" id="cmp"><div class="ring"><span class="n">N</span></div><div class="needle" id="ndl" style="transform:rotate(' + b + 'deg)"></div><div class="kaaba">🕋</div></div>' +
-        '<button class="btn full" id="cmpBtn" type="button">Turn on the compass</button><div class="muted center" id="cmpMsg">Without the compass, face ' + Math.round(b) + '° from north (use any compass). Keep the phone flat and away from metal.</div>',
+        '<div class="compass" id="cmp"><div class="ring" id="qring"><span class="n">N</span></div><div class="needle" id="ndl" style="transform:rotate(' + b + 'deg)"></div><div class="kaaba">🕋</div></div>' +
+        '<div class="qread center" id="qread" aria-live="polite">' + Math.round(b) + '° ' + esc(Core.compassPoint(b)) + '</div>' +
+        '<div class="qcal muted center" id="qcal" hidden>∞ Wave your phone in a figure 8 to calibrate the compass</div>' +
+        '<button class="btn full" id="cmpBtn" type="button">Turn on the compass</button><div class="muted center" id="cmpMsg">Hold your phone flat and keep it away from magnets and metal. Without the compass, face ' + Math.round(b) + '° from north.</div>',
       bind: function (el) {
-        var ndl = el.querySelector('#ndl'), msg = el.querySelector('#cmpMsg'), ring = el.querySelector('.ring');
-        function start() {
-          function on(e) { var h = Core.headingFromEvent(e); if (h == null) return; ring.style.transform = 'rotate(' + (-h) + 'deg)'; ndl.style.transform = 'rotate(' + (b - h) + 'deg)'; }
-          root.addEventListener('deviceorientationabsolute', on, true); root.addEventListener('deviceorientation', on, true); msg.textContent = 'Turn until the arrow points up. That is the Qibla.';
+        var ndl = el.querySelector('#ndl'), msg = el.querySelector('#cmpMsg'), ring = el.querySelector('#qring'), cmp = el.querySelector('#cmp'),
+            rd = el.querySelector('#qread'), cal = el.querySelector('#qcal'), btn = el.querySelector('#cmpBtn');
+        var heading = null, rot = 0, gotAbs = false, raf = 0, jumps = 0, lastRaw = null, wasAligned = false, calT = 0, iv = 0;
+        if (qOn) qOn();   // drop a listener left from an earlier visit
+        function screenAngle() { var o = root.screen && root.screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (typeof root.orientation === 'number' ? root.orientation : 0); }
+        function calibrate(show) { cal.hidden = !show; clearTimeout(calT); if (show) calT = setTimeout(function () { cal.hidden = true; }, 6000); }
+        function paint() {
+          if (heading == null) return;
+          rot += Core.angleDiff(rot, -heading);
+          ring.style.transform = 'rotate(' + rot + 'deg)'; ndl.style.transform = 'rotate(' + (rot + b) + 'deg)';
+          var d = Core.angleDiff(heading, b), ok = Math.abs(d) <= 3;
+          cmp.classList.toggle('aligned', ok);
+          rd.textContent = ok ? 'You are facing the Qibla ✓' : 'Turn ' + (d > 0 ? 'right' : 'left') + ' ' + Math.round(Math.abs(d)) + '°';
+          if (ok && !wasAligned && navigator.vibrate) { try { navigator.vibrate(30); } catch (e) {} }
+          wasAligned = ok;
         }
-        el.querySelector('#cmpBtn').addEventListener('click', function () {
-          if (root.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().then(function (r) { if (r === 'granted') start(); else msg.textContent = 'Compass permission was not given.'; }).catch(function () { msg.textContent = 'The compass is not available.'; });
-          else if (root.DeviceOrientationEvent) start(); else msg.textContent = 'This device has no compass.';
-        });
+        function on(e) {   // prefer the true-north sensor when the phone has it; smooth the readings; allow for a turned screen
+          if (e.type === 'deviceorientationabsolute') gotAbs = true; else if (gotAbs && !('webkitCompassHeading' in e)) return;
+          var h = Core.headingFromEvent(e); if (h == null) return;
+          h = (h + screenAngle() + 360) % 360;
+          if (lastRaw != null && Math.abs(Core.angleDiff(lastRaw, h)) > 25) jumps++; lastRaw = h;
+          if (typeof e.webkitCompassAccuracy === 'number' && (e.webkitCompassAccuracy < 0 || e.webkitCompassAccuracy > 25)) calibrate(true);
+          if (heading == null) heading = h;
+          else { var d = Core.angleDiff(heading, h); if (Math.abs(d) < 0.8) return; heading = (heading + 0.15 * d + 360) % 360; }
+          if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); });
+        }
+        function stop() {
+          root.removeEventListener('deviceorientationabsolute', on, true); root.removeEventListener('deviceorientation', on, true);
+          clearInterval(iv); clearTimeout(calT); if (raf) { cancelAnimationFrame(raf); raf = 0; } qOn = null;
+        }
+        function start() {
+          btn.style.display = 'none'; calibrate(true);
+          root.addEventListener('deviceorientationabsolute', on, true); root.addEventListener('deviceorientation', on, true);
+          qOn = stop; msg.textContent = 'Turn until the arrow points up and the ring glows. That is the Qibla.';
+          setTimeout(function () { if (qOn === stop && heading == null) { msg.textContent = 'No compass signal from this device. Face ' + Math.round(b) + '° measured clockwise from north.'; btn.style.display = ''; } }, 3000);
+          iv = setInterval(function () { if (!document.body.contains(cmp)) { stop(); return; } if (jumps > 4) calibrate(true); jumps = 0; }, 4000);
+        }
+        function ask() {
+          var D = root.DeviceOrientationEvent;
+          if (!D) { msg.textContent = 'This device has no compass. Face ' + Math.round(b) + '° from north.'; return; }
+          if (typeof D.requestPermission === 'function') D.requestPermission().then(function (r) { if (r === 'granted') start(); else msg.textContent = 'Compass permission was not given. You can allow it in the browser settings.'; }).catch(function () { msg.textContent = 'Tap "Turn on the compass" to start.'; });
+          else start();
+        }
+        btn.addEventListener('click', ask);
+        var D0 = root.DeviceOrientationEvent;
+        if (D0 && typeof D0.requestPermission !== 'function') ask();   // Android and others: start by itself (iPhone needs one tap)
       }
     };
   }
