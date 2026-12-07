@@ -288,12 +288,28 @@
     catch (e) { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
   }
 
+  /* ---------- weekly offers: one business time zone ----------
+     A week runs from Thursday 00:00 to the next Thursday 00:00 India time (Asia/Kolkata, UTC+5:30, no daylight saving),
+     whatever time zone the phone is in. A saved deal lasts until that end, which is the end of Wednesday. A week is named
+     by its Thursday ("YYYY-MM-DD"). */
+  var IST_MIN = 330;
+  function istParts(ms) { var d = new Date(ms + IST_MIN * 60000); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), dow: d.getUTCDay() }; }
+  function offerWeekKey(ms, weeksAhead) {
+    var p = istParts(ms), back = (p.dow + 3) % 7;
+    return new Date(Date.UTC(p.y, p.m - 1, p.d - back + 7 * (weeksAhead || 0))).toISOString().slice(0, 10);
+  }
+  function offerWeekStartMs(key) { var q = String(key).split('-'); return Date.UTC(+q[0], +q[1] - 1, +q[2]) - IST_MIN * 60000; }
+  function offerWeekEndMs(key) { return offerWeekStartMs(key) + 7 * DAY; }
+  function isOfferWeekCurrent(key, ms) { return ms >= offerWeekStartMs(key) && ms < offerWeekEndMs(key); }
+  function isThursdayKey(key) { var q = String(key).split('-'); return /^\d{4}-\d{2}-\d{2}$/.test(key) && new Date(Date.UTC(+q[0], +q[1] - 1, +q[2])).getUTCDay() === 4; }
+
   return {
     KAABA: KAABA, HALQA: HALQA, SERIES: SERIES,
     qiblaBearing: qiblaBearing, distanceKm: distanceKm, compassPoint: compassPoint,
     angleDiff: angleDiff, headingFromEvent: headingFromEvent,
     nextHalqa: nextHalqa, formatCountdown: formatCountdown, buildHalqaICS: buildHalqaICS,
     classifyUpload: classifyUpload, mergeFeed: mergeFeed, uploadsPlaylistId: uploadsPlaylistId,
-    METHODS: METHODS, PRAYERS: PRAYERS, prayerTimes: prayerTimes, nextPrayer: nextPrayer, civilDate: civilDate, formatClock: formatClock
+    METHODS: METHODS, PRAYERS: PRAYERS, prayerTimes: prayerTimes, nextPrayer: nextPrayer, civilDate: civilDate, formatClock: formatClock,
+    offerWeekKey: offerWeekKey, offerWeekStartMs: offerWeekStartMs, offerWeekEndMs: offerWeekEndMs, isOfferWeekCurrent: isOfferWeekCurrent, isThursdayKey: isThursdayKey
   };
 });

@@ -1,0 +1,10 @@
+{
+  "name": "dargah-hub",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Dargah Hub: static site, Firebase (Auth, Firestore) and a few Vercel functions. No build step, no runtime dependencies.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": { "node": ">=18" }
+}

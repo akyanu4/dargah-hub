@@ -1,0 +1,88 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../js/core.js');
+
+test('Qibla bearing: Hyderabad, New York, London', () => {
+  assert.ok(Math.abs(C.qiblaBearing(17.385, 78.4867) - 283.5) < 1.5);
+  assert.ok(Math.abs(C.qiblaBearing(40.7128, -74.006) - 58.5) < 1.5);
+  assert.ok(Math.abs(C.qiblaBearing(51.5074, -0.1278) - 118.9) < 1.5);
+});
+test('distance to the Kaaba from Hyderabad is about 4,070 km', () => {
+  const km = C.distanceKm(17.385, 78.4867);
+  assert.ok(km > 4000 && km < 4150, String(km));
+});
+test('angleDiff takes the short way round', () => {
+  assert.equal(C.angleDiff(350, 10), 20);
+  assert.equal(C.angleDiff(10, 350), -20);
+  assert.equal(C.angleDiff(0, 180) === 180 || C.angleDiff(0, 180) === -180, true);
+});
+test('compass heading is only taken from a real compass reading', () => {
+  assert.equal(C.headingFromEvent({ alpha: 90, absolute: false }), null);   // relative alpha is not a heading
+  assert.equal(C.headingFromEvent({ alpha: 90, absolute: true }), 270);
+  assert.equal(C.headingFromEvent({ webkitCompassHeading: 123 }), 123);
+});
+test('compassPoint names', () => {
+  assert.equal(C.compassPoint(0), 'N'); assert.equal(C.compassPoint(90), 'E'); assert.equal(C.compassPoint(283), 'WNW');
+});
+
+test('prayer times are in order and plausible (Hyderabad, Karachi method, Hanafi Asr)', () => {
+  const t = C.prayerTimes(2026, 12, 7, 17.385, 78.4867, { method: 'karachi', asr: 'hanafi' });
+  const order = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  for (let i = 1; i < order.length; i++) assert.ok(t[order[i]] > t[order[i - 1]], order[i]);
+  const hm = (ms) => C.formatClock(ms, 'Asia/Kolkata');
+  assert.match(hm(t.dhuhr), /^(11|12):\d\d/);          // solar noon in Hyderabad is about 12:10
+  assert.match(hm(t.fajr), /^0?5:/);                    // December: Fajr is before 6
+});
+test('Hanafi Asr is later than Shafi Asr', () => {
+  const h = C.prayerTimes(2026, 6, 21, 21.4225, 39.8262, { method: 'mwl', asr: 'hanafi' });
+  const s = C.prayerTimes(2026, 6, 21, 21.4225, 39.8262, { method: 'mwl', asr: 'shafi' });
+  assert.ok(h.asr > s.asr);
+});
+test('prayer times follow the place, not the phone: DST city on a DST day', () => {
+  const t = C.prayerTimes(2026, 7, 1, 51.5074, -0.1278, { method: 'mwl', asr: 'shafi' });
+  const clock = C.formatClock(t.dhuhr, 'Europe/London');
+  assert.match(clock, /^1:|^01:|^13:/);                  // BST: solar noon is about 13:00
+});
+
+/* Weekly offers: Thursday 00:00 to Thursday 00:00 India time (Asia/Kolkata), for every phone. */
+const ms = (iso) => Date.parse(iso);
+test('offer week key: Wednesday 23:59:59 IST is still last week, Thursday 00:00 IST starts the new one', () => {
+  assert.equal(C.offerWeekKey(ms('2026-12-02T18:29:59Z')), '2026-11-26');
+  assert.equal(C.offerWeekKey(ms('2026-12-02T18:30:00Z')), '2026-12-03');
+});
+test('offer week key is the same for a phone in any time zone (it only depends on the instant)', () => {
+  const t = ms('2026-12-03T05:00:00Z');   // Thursday 10:30 IST, Wednesday 21:00 in Los Angeles
+  const old = process.env.TZ;
+  for (const tz of ['America/Los_Angeles', 'Asia/Kolkata', 'Pacific/Auckland', 'UTC']) { process.env.TZ = tz; assert.equal(C.offerWeekKey(t), '2026-12-03', tz); }
+  process.env.TZ = old;
+});
+test('offer week boundaries: month, year and leap year', () => {
+  assert.equal(C.offerWeekKey(ms('2026-12-31T05:00:00Z')), '2026-12-31');                  // Thursday, month and year end
+  assert.equal(C.offerWeekKey(ms('2027-01-03T06:30:00Z')), '2026-12-31');                  // the next Sunday is still the same week
+  assert.equal(C.offerWeekKey(ms('2027-01-06T18:29:00Z')), '2026-12-31');                  // Wednesday 23:59 IST
+  assert.equal(C.offerWeekKey(ms('2027-01-06T18:30:00Z')), '2027-01-07');
+  assert.equal(C.offerWeekKey(ms('2028-02-29T06:00:00Z')), '2028-02-24');                  // leap day is in the week of 24 Feb
+  assert.equal(C.offerWeekKey(ms('2028-03-01T06:00:00Z')), '2028-02-24');
+  assert.equal(C.offerWeekKey(ms('2028-03-01T18:30:00Z')), '2028-03-02');                  // Thursday 2 Mar 00:00 IST
+});
+test('offer weeks ahead', () => {
+  assert.equal(C.offerWeekKey(ms('2026-12-07T06:00:00Z'), 0), '2026-12-03');
+  assert.equal(C.offerWeekKey(ms('2026-12-07T06:00:00Z'), 1), '2026-12-10');
+  assert.equal(C.offerWeekKey(ms('2026-12-28T06:00:00Z'), 1), '2026-12-31');
+});
+test('a saved deal expires at the end of Wednesday India time and an expired offer cannot be used', () => {
+  const wk = '2026-12-03';
+  assert.equal(C.offerWeekStartMs(wk), ms('2026-12-02T18:30:00Z'));
+  assert.equal(C.offerWeekEndMs(wk), ms('2026-12-09T18:30:00Z'));
+  assert.equal(C.isOfferWeekCurrent(wk, ms('2026-12-02T18:29:59Z')), false);   // not open yet
+  assert.equal(C.isOfferWeekCurrent(wk, ms('2026-12-02T18:30:00Z')), true);
+  assert.equal(C.isOfferWeekCurrent(wk, ms('2026-12-09T18:29:59Z')), true);    // Wednesday 23:59:59
+  assert.equal(C.isOfferWeekCurrent(wk, ms('2026-12-09T18:30:00Z')), false);   // expired
+});
+test('only a Thursday is a valid offer week', () => {
+  assert.equal(C.isThursdayKey('2026-12-03'), true);
+  assert.equal(C.isThursdayKey('2026-12-04'), false);
+  assert.equal(C.isThursdayKey('2026-12-3'), false);
+  assert.equal(C.isThursdayKey('nonsense'), false);
+});
