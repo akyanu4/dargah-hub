@@ -109,7 +109,7 @@ service cloud.firestore {
         && d.title is string && d.title.size() >= 3 && d.title.size() <= 80
         && d.details is string && d.details.size() <= 300
         && d.discount is string && d.discount.size() <= 40
-        && d.week is string && d.week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.week is string && d.week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && timestamp.date(int(d.week[0:4]), int(d.week[5:7]), int(d.week[8:10])).toMillis() % 604800000 == 0
         && d.get('kind', 'other') in ['percent','flat','other']
         && d.get('channel', 'both') in ['shop','cart','both']
         && d.get('value', 0) is number && d.get('value', 0) >= 0 && d.get('value', 0) <= 100000
@@ -120,7 +120,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['offerId','vendorId','week','status','createdAt'])
         && d.offerId is string && d.offerId.size() > 0 && d.offerId.size() <= 40
         && d.vendorId is string && d.vendorId.size() > 0 && d.vendorId.size() <= 128
-        && d.week is string && d.week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.week is string && d.week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && timestamp.date(int(d.week[0:4]), int(d.week[5:7]), int(d.week[8:10])).toMillis() % 604800000 == 0
         && d.status == 'issued' && d.createdAt == request.time
         && get(/databases/$(database)/documents/offers/$(d.offerId)).data.status == 'approved'
         && get(/databases/$(database)/documents/offers/$(d.offerId)).data.vendorId == d.vendorId
@@ -224,6 +224,16 @@ service cloud.firestore {
       allow update: if signedIn() && (resource.data.vendorId == request.auth.uid || isAdmin()) && resource.data.status == 'issued'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','redeemedAt']) && request.resource.data.status == 'redeemed';
       allow delete: if isAdmin();
+    }
+
+    // Admin audit log: append-only record of approvals and owner changes. Only admins can add entries; nobody can edit or delete them.
+    match /auditLog/{id} {
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['uid','action','coll','target','detail','at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.action is string && request.resource.data.action.size() <= 40
+        && request.resource.data.coll is string && request.resource.data.coll.size() <= 40 && request.resource.data.target is string && request.resource.data.target.size() <= 160
+        && request.resource.data.get('detail', '') is string && request.resource.data.get('detail', '').size() <= 200 && request.resource.data.at == request.time;
+      allow read: if isAdmin();
+      allow update, delete: if false;
     }
 
     // Claims: a signed-in keeper or shop owner asks to take over a page the Hub team listed.

@@ -116,7 +116,8 @@
       });
     };
     im.adminVendors = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.collection(db, 'vendors')).then(function (q) { return q.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); }); }); };
-    im.adminSetStatus = function (uid, st) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'vendors', uid), { status: st }); }); };
+    function audit(x, action, coll, target, detail) { return x.fs.addDoc(x.fs.collection(db, 'auditLog'), { uid: auth.currentUser.uid, action: action, coll: coll, target: String(target).slice(0, 160), detail: String(detail || '').slice(0, 200), at: x.fs.serverTimestamp() }).catch(function () {}); }   /* best effort: a failed log never blocks the admin */
+    im.adminSetStatus = function (uid, st) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'vendors', uid), { status: st }).then(function () { return audit(x, 'vendor-status', 'vendors', uid, st); }); }); };
     function ms(v) { return v && v.toMillis ? v.toMillis() : v; }
     function ord(d) { var o = Object.assign({ id: d.id }, d.data()); o.createdAt = ms(o.createdAt); o.redeemedAt = ms(o.redeemedAt); return o; }
     im.createOrders = function (arr) { return boot().then(function (x) { return Promise.all(arr.map(function (o) { return x.fs.addDoc(x.fs.collection(db, 'orders'), Object.assign({}, o, { status: 'new', createdAt: x.fs.serverTimestamp() })).then(function (r) { return r.id; }); })); }); };
@@ -134,7 +135,7 @@
     im.saveOffer = function (d) { return boot().then(function (x) { var f = { title: d.title, details: d.details, discount: d.discount, week: d.week, kind: d.kind || 'other', value: d.value || 0, channel: d.channel || 'both' }; if (d.id) return x.fs.updateDoc(x.fs.doc(db, 'offers', d.id), f).then(function () { return d.id; }); return x.fs.addDoc(x.fs.collection(db, 'offers'), Object.assign(f, { vendorId: auth.currentUser.uid, status: 'pending', createdAt: x.fs.serverTimestamp() })).then(function (r) { return r.id; }); }); };
     im.deleteOffer = function (id) { return boot().then(function (x) { return x.fs.deleteDoc(x.fs.doc(db, 'offers', id)); }); };
     im.adminOffers = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.collection(db, 'offers')).then(function (q) { return q.docs.map(ord); }); }); };
-    im.adminSetOffer = function (id, st) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'offers', id), { status: st }); }); };
+    im.adminSetOffer = function (id, st) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'offers', id), { status: st }).then(function () { return audit(x, 'offer-status', 'offers', id, st); }); }); };
     im.adminSaveOffer = function (vid, d) { return boot().then(function (x) { return x.fs.addDoc(x.fs.collection(db, 'offers'), Object.assign({}, d, { vendorId: vid, status: 'approved', createdAt: x.fs.serverTimestamp() })).then(function (r) { return r.id; }); }); };
     im.createLead = function (o) { return boot().then(function (x) { return x.fs.addDoc(x.fs.collection(db, 'leads'), Object.assign({}, o, { status: 'new', createdAt: x.fs.serverTimestamp() })).then(function (r) { return r.id; }); }); };
     im.createReport = function (o) { return boot().then(function (x) { return x.fs.addDoc(x.fs.collection(db, 'reports'), Object.assign({}, o, { status: 'new', createdAt: x.fs.serverTimestamp() })).then(function (r) { return r.id; }); }); };
@@ -172,8 +173,8 @@
     im.createClaim = function (o) { return boot().then(function (x) { var cid = auth.currentUser.uid + '__' + o.targetType + '__' + o.targetId; return x.fs.setDoc(x.fs.doc(db, 'claims', cid), Object.assign({}, o, { uid: auth.currentUser.uid, email: auth.currentUser.email || '', status: 'new', createdAt: x.fs.serverTimestamp() })).then(function () { return cid; }); }); };
     im.myClaims = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.query(x.fs.collection(db, 'claims'), x.fs.where('uid', '==', auth.currentUser.uid))).then(function (q) { return docs(q).map(function (c) { c.createdAt = ms(c.createdAt); return c; }); }); }); };
     im.adminClaims = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.collection(db, 'claims')).then(function (q) { return docs(q).map(function (c) { c.createdAt = ms(c.createdAt); return c; }); }); }); };
-    im.adminSetClaim = function (id, st) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'claims', id), { status: st }); }); };
-    im.adminSetDargahOwner = function (id, uid) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'dargahs', id), { ownerUid: uid }); }); };
+    im.adminSetClaim = function (id, st) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'claims', id), { status: st }).then(function () { return audit(x, 'claim-status', 'claims', id, st); }); }); };
+    im.adminSetDargahOwner = function (id, uid) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'dargahs', id), { ownerUid: uid }).then(function () { return audit(x, 'dargah-owner', 'dargahs', id, uid); }); }); };
     im.adminTransferVendor = function (oldId, uid) {
       return boot().then(function (x) {
         var fs = x.fs;

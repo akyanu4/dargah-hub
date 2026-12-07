@@ -46,3 +46,13 @@ test('vercel.json carries the security headers; the CSP is Report-Only until ver
   for (const k of ['Strict-Transport-Security', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy', 'Content-Security-Policy-Report-Only']) assert.ok(keys.includes(k), k);
   assert.ok(!keys.includes('Content-Security-Policy'));
 });
+
+test('offers and redemptions require a Thursday week; audit log is admin-create and immutable', () => {
+  assert.equal((rules.match(/toMillis\(\) % 604800000 == 0/g) || []).length, 2);
+  const a = block('auditLog');
+  assert.match(a, /allow create: if isAdmin\(\)/); assert.match(a, /allow update, delete: if false/); assert.match(a, /allow read: if isAdmin\(\)/);
+});
+test('the Thursday arithmetic is right: 1970-01-01 is a Thursday and multiples of 7 days from it are Thursdays', () => {
+  for (const s of ['2026-12-03', '2026-12-31', '2028-02-24']) assert.equal(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8)) % 604800000, 0, s);
+  assert.notEqual(Date.UTC(2026, 11, 4) % 604800000, 0);
+});
