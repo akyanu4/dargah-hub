@@ -56,3 +56,8 @@ test('the Thursday arithmetic is right: 1970-01-01 is a Thursday and multiples o
   for (const s of ['2026-12-03', '2026-12-31', '2028-02-24']) assert.equal(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8)) % 604800000, 0, s);
   assert.notEqual(Date.UTC(2026, 11, 4) % 604800000, 0);
 });
+
+test('admin claims screen shows role and evidence link (guards against a silent failed edit)', () => {
+  const s = fs.readFileSync(__dirname + '/../js/sell.js', 'utf8');
+  assert.ok(s.includes('Role: ') && s.includes('Evidence link'));
+});
