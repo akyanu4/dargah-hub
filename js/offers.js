@@ -13,10 +13,10 @@
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   /* ---------- the Thursday to Thursday week ---------- */
-  function thu(off) { var t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 3) % 7) + 7 * (off || 0), 12); }
-  function key(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  function fmt(d) { try { return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return key(d); } }
-  function weeks() { return [0, 1].map(function (o) { var a = thu(o), b = thu(o + 1); return { key: key(a), name: o ? 'Next week' : 'This week', range: fmt(a) + ' to ' + fmt(b) }; }); }
+  /* Weeks follow India time (Asia/Kolkata) for everyone, so a vendor in Hyderabad and a visitor abroad see the same week. See NoorCore.offerWeekKey. */
+  var CORE = root.NoorCore;
+  function fmt(d) { try { return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); } catch (e) { return d.toISOString().slice(0, 10); } }
+  function weeks() { return [0, 1].map(function (o) { var a = CORE.offerWeekKey(Date.now(), o), b = CORE.offerWeekKey(Date.now(), o + 1); return { key: a, name: o ? 'Next week' : 'This week', range: fmt(new Date(CORE.offerWeekStartMs(a))) + ' to ' + fmt(new Date(CORE.offerWeekStartMs(b))) }; }); }
   function offersFor(wk) { return (D().offers || []).filter(function (o) { return o.week === wk; }); }
   function vendorOf(id) { return H().vendor(id); }
 
@@ -25,9 +25,9 @@
   function newCode() { var a = new Uint8Array(8), out = ''; (root.crypto || root.msCrypto).getRandomValues(a); for (var i = 0; i < 8; i++) out += ALPHA.charAt(a[i] % ALPHA.length); return out; }
   function showCode(c) { return String(c).slice(0, 4) + '-' + String(c).slice(4); }
   function cleanCode(t) { return String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
-  function weekEnd(wk) { var p = String(wk).split('-'); return new Date(+p[0], +p[1] - 1, +p[2] + 7, 0, 0, 0); }
-  function weekStart(wk) { var p = String(wk).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 0, 0, 0); }
-  function isCurrent(wk) { var n = new Date(); return n >= weekStart(wk) && n < weekEnd(wk); }
+  function weekEnd(wk) { return new Date(CORE.offerWeekEndMs(wk)); }
+  function weekStart(wk) { return new Date(CORE.offerWeekStartMs(wk)); }
+  function isCurrent(wk) { return CORE.isOfferWeekCurrent(wk, Date.now()); }
   function myCodes() { var a = lsGet('hub_codes', []); return Array.isArray(a) ? a : []; }
   function codeFor(offerId) { return myCodes().filter(function (c) { return c.offerId === offerId; })[0]; }
   function claimArea(o) {
@@ -364,5 +364,5 @@
     } };
   };
 
-  root.HubOffers = { alertCard: alertCard, bindAlert: bindAlert, showCode: showCode, chan: chan, weekEnd: weekEnd, cleanCode: cleanCode, useCode: useCode, offerOf: offerOf, homeBlock: homeBlock, vendorBlock: vendorBlock, weeks: weeks, thursday: thu, mapsUrl: mapsUrl, visitRow: visitRow };
+  root.HubOffers = { alertCard: alertCard, bindAlert: bindAlert, showCode: showCode, chan: chan, weekEnd: weekEnd, cleanCode: cleanCode, useCode: useCode, offerOf: offerOf, homeBlock: homeBlock, vendorBlock: vendorBlock, weeks: weeks, mapsUrl: mapsUrl, visitRow: visitRow };
 })(typeof self !== 'undefined' ? self : this);

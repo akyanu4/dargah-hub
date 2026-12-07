@@ -39,7 +39,7 @@
     im.getOrder = function (id) { return Promise.resolve(s.orders[id] || null); };
     im.vendorOrders = function () { return Promise.resolve(list(s.orders).filter(function (o) { return o.vendorId === s.user.uid; })); };
     im.setOrderStatus = function (id, st, note) { s.orders[id].status = st; if (note != null) s.orders[id].vendorNote = note; save(); return Promise.resolve(); };
-    function weekOf() { var t = new Date(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 3) % 7), 12); function k(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); } return [k(t), k(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 7, 12))]; }
+    function weekOf() { var C = window.NoorCore; return [C.offerWeekKey(Date.now(), 0), C.offerWeekKey(Date.now(), 1)]; }   /* India-time Thursday weeks */
     im.claimOffer = function (o, code) { if (s.redemptions[code]) return Promise.reject(new Error('code-taken')); s.redemptions[code] = { id: code, offerId: o.id, vendorId: o.vendorId, week: o.week, status: 'issued', createdAt: Date.now() }; save(); return Promise.resolve({ code: code }); };
     im.getRedemption = function (code) { return Promise.resolve(s.redemptions[code] || null); };
     im.vendorRedemptions = function () { return Promise.resolve(list(s.redemptions).filter(function (r) { return r.vendorId === s.user.uid; })); };
@@ -66,7 +66,7 @@
     im.adminDargahs = function () { return Promise.resolve(list(s.dargahs)); };
     im.adminUpdateDargah = function (id, f) { Object.assign(s.dargahs[id], f); save(); return Promise.resolve(); };
     im.adminDeleteDargah = function (id) { delete s.dargahs[id]; save(); return Promise.resolve(); };
-    im.createClaim = function (o) { var id = nid('c'); s.claims[id] = Object.assign({}, o, { id: id, uid: s.user.uid, email: s.user.email, status: 'new', createdAt: Date.now() }); save(); return Promise.resolve(id); };
+    im.createClaim = function (o) { var id = s.user.uid + '__' + o.targetType + '__' + o.targetId; if (s.claims[id]) return Promise.reject(new Error('already-claimed')); s.claims[id] = Object.assign({}, o, { id: id, uid: s.user.uid, email: s.user.email, status: 'new', createdAt: Date.now() }); save(); return Promise.resolve(id); };
     im.myClaims = function () { return Promise.resolve(list(s.claims).filter(function (c) { return c.uid === s.user.uid; })); };
     im.adminClaims = function () { return Promise.resolve(list(s.claims)); };
     im.adminSetClaim = function (id, st) { s.claims[id].status = st; save(); return Promise.resolve(); };
@@ -123,7 +123,7 @@
     im.getOrder = function (id) { return boot().then(function (x) { return x.fs.getDoc(x.fs.doc(db, 'orders', id)).then(function (d) { return d.exists() ? ord(d) : null; }); }); };
     im.vendorOrders = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.query(x.fs.collection(db, 'orders'), x.fs.where('vendorId', '==', auth.currentUser.uid))).then(function (q) { return q.docs.map(ord); }); }); };
     im.setOrderStatus = function (id, st, note) { return boot().then(function (x) { var u = { status: st, updatedAt: x.fs.serverTimestamp() }; if (note != null) u.vendorNote = note; return x.fs.updateDoc(x.fs.doc(db, 'orders', id), u); }); };
-    function weekOf() { var t = new Date(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 3) % 7), 12); function k(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); } return [k(t), k(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 7, 12))]; }
+    function weekOf() { var C = window.NoorCore; return [C.offerWeekKey(Date.now(), 0), C.offerWeekKey(Date.now(), 1)]; }   /* India-time Thursday weeks */
     im.claimOffer = function (o, code) { return boot().then(function (x) { return x.fs.setDoc(x.fs.doc(db, 'redemptions', code), { offerId: o.id, vendorId: o.vendorId, week: o.week, status: 'issued', createdAt: x.fs.serverTimestamp() }).then(function () { return { code: code }; }); }); };
     im.getRedemption = function (code) { return boot().then(function (x) { return x.fs.getDoc(x.fs.doc(db, 'redemptions', code)).then(function (d) { return d.exists() ? ord(d) : null; }); }); };
     im.vendorRedemptions = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.query(x.fs.collection(db, 'redemptions'), x.fs.where('vendorId', '==', auth.currentUser.uid))).then(function (q) { return q.docs.map(ord); }); }); };
@@ -169,7 +169,7 @@
     im.adminDargahs = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.collection(db, 'dargahs')).then(docs); }); };
     im.adminUpdateDargah = function (id, f) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'dargahs', id), f); }); };
     im.adminDeleteDargah = function (id) { return boot().then(function (x) { return x.fs.deleteDoc(x.fs.doc(db, 'dargahs', id)); }); };
-    im.createClaim = function (o) { return boot().then(function (x) { return x.fs.addDoc(x.fs.collection(db, 'claims'), Object.assign({}, o, { uid: auth.currentUser.uid, email: auth.currentUser.email || '', status: 'new', createdAt: x.fs.serverTimestamp() })).then(function (r) { return r.id; }); }); };
+    im.createClaim = function (o) { return boot().then(function (x) { var cid = auth.currentUser.uid + '__' + o.targetType + '__' + o.targetId; return x.fs.setDoc(x.fs.doc(db, 'claims', cid), Object.assign({}, o, { uid: auth.currentUser.uid, email: auth.currentUser.email || '', status: 'new', createdAt: x.fs.serverTimestamp() })).then(function () { return cid; }); }); };
     im.myClaims = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.query(x.fs.collection(db, 'claims'), x.fs.where('uid', '==', auth.currentUser.uid))).then(function (q) { return docs(q).map(function (c) { c.createdAt = ms(c.createdAt); return c; }); }); }); };
     im.adminClaims = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.collection(db, 'claims')).then(function (q) { return docs(q).map(function (c) { c.createdAt = ms(c.createdAt); return c; }); }); }); };
     im.adminSetClaim = function (id, st) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'claims', id), { status: st }); }); };

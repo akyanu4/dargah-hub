@@ -89,8 +89,10 @@ service cloud.firestore {
     }
 
     function okClaim(d) {
-      return d.keys().hasOnly(['uid','email','targetType','targetId','targetName','name','phone','message','status','createdAt'])
+      return d.keys().hasOnly(['uid','email','targetType','targetId','targetName','name','phone','message','role','evidenceUrl','status','createdAt'])
         && d.uid == request.auth.uid
+        && d.role in ['sajjada-nasheen','mutawalli','committee','caretaker','owner','manager','other']
+        && d.get('evidenceUrl', '').size() <= 300 && (d.get('evidenceUrl', '') == '' || d.get('evidenceUrl', '').matches('^https://[^ ]+$'))
         && d.targetType in ['d','v']
         && d.targetId is string && d.targetId.size() > 0 && d.targetId.size() <= 120
         && d.targetName is string && d.targetName.size() <= 120
@@ -125,7 +127,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/offers/$(d.offerId)).data.week == d.week;
     }
     function okOwnerEdit(d) {
-      return d.get('about', '').size() <= 3000 && d.get('tagline', '').size() <= 120 && d.get('address', '').size() <= 200
+      return d.get('confirmed', true) == true && d.get('lastVerified', '').size() <= 10 && d.get('about', '').size() <= 3000 && d.get('tagline', '').size() <= 120 && d.get('address', '').size() <= 200
         && d.get('phone', '').size() <= 30 && d.get('whatsapp', '').size() <= 20 && d.get('email', '').size() <= 120
         && d.get('website', '').size() <= 300 && d.get('map', '').size() <= 500
         && d.get('timings', []).size() <= 10 && d.get('events', []).size() <= 12;
@@ -226,7 +228,8 @@ service cloud.firestore {
 
     // Claims: a signed-in keeper or shop owner asks to take over a page the Hub team listed.
     match /claims/{id} {
-      allow create: if signedIn() && okClaim(request.resource.data);
+      // One claim per person per page: the document id is fixed, so a second claim is an update, which only admins can do.
+      allow create: if signedIn() && okClaim(request.resource.data) && id == request.auth.uid + '__' + request.resource.data.targetType + '__' + request.resource.data.targetId;
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
