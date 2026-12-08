@@ -38,6 +38,8 @@
     im.adminAds = function () { return Promise.resolve(list(s.ads || {})); };
     im.saveAd = function (a) { s.ads = s.ads || {}; var id = a.id || nid('ad'); s.ads[id] = Object.assign({}, a, { id: id }); mlog(a.id ? 'ad-update' : 'ad-create', 'ads', id, a.slot + ' ' + (a.active ? 'on' : 'off')); save(); return Promise.resolve(id); };
     im.deleteAd = function (id) { delete (s.ads || {})[id]; mlog('ad-delete', 'ads', id, ''); save(); return Promise.resolve(); };
+    im.getHijri = function () { return Promise.resolve(s.hijri || null); };
+    im.saveHijri = function (offset, auto) { s.hijri = { offset: offset, auto: !!auto }; mlog('hijri-set', 'settings', 'hijri', auto ? 'automatic' : 'fixed shift ' + offset); save(); return Promise.resolve(); };
     im.getPlans = function () { return Promise.resolve(s.plans || null); };
     im.savePlans = function (p) { s.plans = p; mlog('plans-update', 'settings', 'plans', (p.plans || []).length + ' plans'); save(); return Promise.resolve(); };
     im.adminAuditLog = function (max) { return Promise.resolve(list(s.auditLog || {}).sort(function (a, b) { return b.at - a.at; }).slice(0, max || 200)); };
@@ -227,6 +229,13 @@
       });
     };
     im.deleteAd = function (id) { return boot().then(function (x) { return x.fs.deleteDoc(x.fs.doc(db, 'ads', id)).then(function () { return audit(x, 'ad-delete', 'ads', id, ''); }); }); };
+    im.getHijri = function () { return boot().then(function (x) { return x.fs.getDoc(x.fs.doc(db, 'settings', 'hijri')).then(function (dd) { return dd.exists() ? dd.data() : null; }); }); };
+    im.saveHijri = function (offset, auto) {
+      return boot().then(function (x) {
+        return x.fs.setDoc(x.fs.doc(db, 'settings', 'hijri'), { offset: offset, auto: !!auto, updatedAt: x.fs.serverTimestamp() })
+          .then(function () { return audit(x, 'hijri-set', 'settings', 'hijri', auto ? 'automatic' : 'fixed shift ' + offset); });
+      });
+    };
     im.getPlans = function () { return boot().then(function (x) { return x.fs.getDoc(x.fs.doc(db, 'settings', 'plans')).then(function (dd) { return dd.exists() ? dd.data() : null; }); }); };
     im.savePlans = function (p) { return boot().then(function (x) { return x.fs.setDoc(x.fs.doc(db, 'settings', 'plans'), { plans: p.plans, currency: p.currency || '', note: p.note || '', updatedAt: x.fs.serverTimestamp() }).then(function () { return audit(x, 'plans-update', 'settings', 'plans', (p.plans || []).length + ' plans'); }); }); };
     im.adminAuditLog = function (max) { return boot().then(function (x) { return x.fs.getDocs(x.fs.query(x.fs.collection(db, 'auditLog'), x.fs.orderBy('at', 'desc'), x.fs.limit(max || 200))).then(function (q) { return q.docs.map(function (dd) { var o = Object.assign({ id: dd.id }, dd.data()); o.at = ms(o.at); return o; }); }); }); };
@@ -255,7 +264,7 @@
   }
 
   var impl = api.mode === 'firebase' ? fbImpl() : api.mode === 'mock' ? mockImpl() : null;
-  ['myProfile', 'saveProfile', 'deleteProfile', 'signIn', 'signInGoogle', 'signUp', 'reset', 'signOut', 'isAdmin', 'adminRoles', 'myVendor', 'saveVendor', 'myProducts', 'saveProduct', 'deleteProduct', 'live', 'adminVendors', 'adminSetStatus', 'createOrders', 'getOrder', 'vendorOrders', 'setOrderStatus', 'createLead', 'createReport', 'adminLeads', 'adminReports', 'adminSetLead', 'adminSetReport', 'adminSetVerified', 'adminHideProduct', 'adminOrders', 'adminImport', 'adminDeleteVendor', 'adminDargahs', 'adminUpdateDargah', 'adminDeleteDargah', 'createClaim', 'myClaims', 'adminClaims', 'adminSetClaim', 'adminSetDargahOwner', 'adminAuditLog', 'adminAds', 'saveAd', 'deleteAd', 'getPlans', 'savePlans', 'adminTransferVendor', 'myDargahs', 'saveMyDargah', 'claimOffer', 'getRedemption', 'vendorRedemptions', 'redeemCode', 'adminRedemptions', 'idToken', 'myOffers', 'saveOffer', 'deleteOffer', 'adminOffers', 'adminSetOffer', 'adminSaveOffer'].forEach(function (k) {
+  ['myProfile', 'saveProfile', 'deleteProfile', 'signIn', 'signInGoogle', 'signUp', 'reset', 'signOut', 'isAdmin', 'adminRoles', 'myVendor', 'saveVendor', 'myProducts', 'saveProduct', 'deleteProduct', 'live', 'adminVendors', 'adminSetStatus', 'createOrders', 'getOrder', 'vendorOrders', 'setOrderStatus', 'createLead', 'createReport', 'adminLeads', 'adminReports', 'adminSetLead', 'adminSetReport', 'adminSetVerified', 'adminHideProduct', 'adminOrders', 'adminImport', 'adminDeleteVendor', 'adminDargahs', 'adminUpdateDargah', 'adminDeleteDargah', 'createClaim', 'myClaims', 'adminClaims', 'adminSetClaim', 'adminSetDargahOwner', 'adminAuditLog', 'adminAds', 'saveAd', 'deleteAd', 'getPlans', 'savePlans', 'getHijri', 'saveHijri', 'adminTransferVendor', 'myDargahs', 'saveMyDargah', 'claimOffer', 'getRedemption', 'vendorRedemptions', 'redeemCode', 'adminRedemptions', 'idToken', 'myOffers', 'saveOffer', 'deleteOffer', 'adminOffers', 'adminSetOffer', 'adminSaveOffer'].forEach(function (k) {
     api[k] = function () { return impl && impl[k] ? impl[k].apply(null, arguments) : Promise.reject(new Error('Vendor accounts are not switched on yet.')); };
   });
   if (impl && impl.init) impl.init().catch(function () {});

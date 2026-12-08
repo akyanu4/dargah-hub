@@ -410,6 +410,36 @@
     });
   }
 
+  /* ---------- moon sighting ----------
+     Hijri dates come from the built-in Umm al-Qura calendar, which can run a day or two away from what the moon
+     committee announces locally. The app corrects that with a whole-day shift of the civil date before reading the
+     calendar (see HubMoon.shift). These two work out that shift from the thing an admin actually knows: the day the
+     new month was announced. Pure, so it can be tested. */
+  var UQ = null;
+  /* The Hijri date is one shared date, announced in Hyderabad, so it is read from the India civil date of the instant
+     and never from the reader's own calendar day. Someone in New York sees the same Urs date as someone in Hyderabad. */
+  function hijriUnderShift(dateMs, shiftDays) {
+    try {
+      UQ = UQ || new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' });
+      var p = istParts(dateMs), noonUtc = Date.UTC(p.y, p.m - 1, p.d, 12);
+      var o = {};
+      UQ.formatToParts(new Date(noonUtc + (shiftDays || 0) * DAY)).forEach(function (x) { if (x.type !== 'literal') o[x.type] = parseInt(x.value, 10); });
+      return (o.day && o.month && o.year) ? { d: o.day, m: o.month, y: o.year } : null;
+    } catch (e) { return null; }
+  }
+  /* The shift that makes the given civil day read as the 1st of a Hijri month. Smallest shift wins; null if the day is
+     further than maxShift (2 days by default) from where the calendar puts the month start, which usually means the
+     date was entered wrongly. */
+  function shiftForMonthStart(dateMs, maxShift) {
+    var max = maxShift == null ? 2 : maxShift, order = [0], k;
+    for (k = 1; k <= max; k++) { order.push(-k); order.push(k); }
+    for (k = 0; k < order.length; k++) {
+      var h = hijriUnderShift(dateMs, order[k]);
+      if (h && h.d === 1) return order[k];
+    }
+    return null;
+  }
+
   return {
     KAABA: KAABA, HALQA: HALQA, SERIES: SERIES,
     qiblaBearing: qiblaBearing, distanceKm: distanceKm, compassPoint: compassPoint,
@@ -417,7 +447,7 @@
     nextHalqa: nextHalqa, formatCountdown: formatCountdown, buildHalqaICS: buildHalqaICS,
     classifyUpload: classifyUpload, mergeFeed: mergeFeed, uploadsPlaylistId: uploadsPlaylistId,
     METHODS: METHODS, PRAYERS: PRAYERS, prayerTimes: prayerTimes, nextPrayer: nextPrayer, civilDate: civilDate, formatClock: formatClock,
-    checkOrderLines: checkOrderLines, verificationState: verificationState, istToday: istToday, adRunning: adRunning, cleanPlans: cleanPlans, normName: normName, findLookalikes: findLookalikes,
+    checkOrderLines: checkOrderLines, verificationState: verificationState, istToday: istToday, adRunning: adRunning, cleanPlans: cleanPlans, normName: normName, findLookalikes: findLookalikes, hijriUnderShift: hijriUnderShift, shiftForMonthStart: shiftForMonthStart,
     offerWeekKey: offerWeekKey, offerWeekStartMs: offerWeekStartMs, offerWeekEndMs: offerWeekEndMs, isOfferWeekCurrent: isOfferWeekCurrent, isThursdayKey: isThursdayKey
   };
 });

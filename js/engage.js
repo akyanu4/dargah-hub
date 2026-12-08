@@ -20,12 +20,9 @@
   var WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   var fmt = null;
   function hij(date) {
-    var mp = window.HubMoon && HubMoon.parts(date); if (mp) return { d: mp.d, m: mp.m };
-    try {
-      fmt = fmt || new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' });
-      var o = {}; fmt.formatToParts(window.HubMoon ? HubMoon.shift(date) : date).forEach(function (x) { if (x.type !== 'literal') o[x.type] = parseInt(x.value, 10); });
-      return o.month && o.day ? { d: o.day, m: o.month } : null;
-    } catch (e) { return null; }
+    /* One answer for the whole app, anchored to India: see HubMoon.hijri. */
+    var h = (window.HubMoon && HubMoon.hijri) ? HubMoon.hijri(date) : null;
+    return h ? { d: h.d, m: h.m } : null;
   }
   var calCache = null;
   function cal() {

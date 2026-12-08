@@ -9,10 +9,21 @@
   M.key = function () { return (M.auto ? 'a' : M.offset); };
   /* Manual shift of the built-in calendar (used only when automatic is off). */
   M.shift = function (date) { return !M.auto && M.offset ? new Date(date.getTime() + M.offset * 86400000) : date; };
+  /* The India civil date of an instant, as { y, m, d }. */
+  function istYMD(date) { var p = new Date(date.getTime() + 330 * 60000); return { y: p.getUTCFullYear(), m: p.getUTCMonth() + 1, d: p.getUTCDate() }; }
   /* Automatic: { d, m, y } as kept in India, predicted from the moon. null when manual or unavailable. */
   M.parts = function (date) {
     if (!M.auto || !root.HubMoonSight) return null;
-    try { return HubMoonSight.hijriOfDay(HubMoonSight.dayNum(date.getFullYear(), date.getMonth() + 1, date.getDate())); } catch (e) { return null; }
+    var i = istYMD(date || new Date());
+    try { return HubMoonSight.hijriOfDay(HubMoonSight.dayNum(i.y, i.m, i.d)); } catch (e) { return null; }
+  };
+  /* What Hijri date it is: the one answer the whole app uses, automatic or fixed shift alike. Always the India date,
+     because the month start is announced in Hyderabad and must not change with where the reader is. */
+  M.hijri = function (date) {
+    date = date || new Date();
+    var a = M.parts(date);
+    if (a) return a;
+    return root.NoorCore ? root.NoorCore.hijriUnderShift(date.getTime(), M.auto ? 0 : M.offset) : null;
   };
   M.load = function () {
     if (!root.fetch || (root.HUB_CONFIG && root.HUB_CONFIG.mock)) return;

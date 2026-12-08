@@ -245,7 +245,7 @@
       function tabs(c) {
         var links = (may('offers') ? '<a class="btn sm" href="#/adminoffers">Weekly offers and alerts</a>' : '') +
           (may('ads') ? '<a class="btn ghost sm" href="#/adminplans">Plans and ads</a>' : '') +
-          (may('dargahs') ? '<a class="btn ghost sm" href="#/adminupload">Upload dargahs</a>' : '');
+          (may('dargahs') ? '<a class="btn ghost sm" href="#/adminupload">Upload dargahs</a><a class="btn ghost sm" href="#/adminmoon">Moon sighting</a>' : '');
         return '<div class="who2"><span></span><span class="mr">' + links + '</span></div><div class="tabs">' +
           visibleTabs().map(function (t) {
             var n = t[3] && c[t[3]] ? ' <span class="cnt">' + c[t[3]] + '</span>' : '';
@@ -298,7 +298,7 @@
         }).join('') || '<div class="box muted">No dargah pages yet. Use the Import tab.</div>');
       }
       /* Admin actions, newest first. The collection is append-only: nobody, admin included, can edit or remove an entry. */
-      var ACT = { 'import': 'Uploaded from a file', 'ad-create': 'Ad added', 'ad-update': 'Ad changed', 'ad-delete': 'Ad deleted', 'plans-update': 'Plans changed', 'vendor-status': 'Vendor status', 'vendor-verified': 'Vendor verified badge', 'lead-status': 'Request handled', 'report-status': 'Report handled', 'product-hidden': 'Item hidden', 'vendor-delete': 'Vendor deleted', 'offer-status': 'Offer status', 'claim-status': 'Claim decision', 'dargah-owner': 'Dargah keeper set', 'dargah-update': 'Dargah changed', 'dargah-delete': 'Dargah deleted' };
+      var ACT = { 'import': 'Uploaded from a file', 'hijri-set': 'Moon sighting set', 'ad-create': 'Ad added', 'ad-update': 'Ad changed', 'ad-delete': 'Ad deleted', 'plans-update': 'Plans changed', 'vendor-status': 'Vendor status', 'vendor-verified': 'Vendor verified badge', 'lead-status': 'Request handled', 'report-status': 'Report handled', 'product-hidden': 'Item hidden', 'vendor-delete': 'Vendor deleted', 'offer-status': 'Offer status', 'claim-status': 'Claim decision', 'dargah-owner': 'Dargah keeper set', 'dargah-update': 'Dargah changed', 'dargah-delete': 'Dargah deleted' };
       function logHtml(rows) {
         if (!rows) return '<div class="box muted">Loading the log…</div>';
         if (rows.err) return '<div class="box muted">Could not read the log. If this is the first time, it appears once an approval or change has been recorded.</div>';

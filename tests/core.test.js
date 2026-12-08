@@ -241,3 +241,73 @@ test('no pages listed yet, or no rows, is handled without error', () => {
   assert.deepEqual(C.findLookalikes(null, null), []);
   assert.equal(C.findLookalikes([row('imp-a', 'Dargah One', 'X')], [])[0].lookalikes.length, 0);
 });
+
+/* Moon sighting. The committee in Hyderabad may announce a different day from the built-in calendar, so an admin
+   enters the day the month began and the app works out the whole-day shift from that. */
+const noon = (ymd) => { const p = ymd.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2], 6, 30); };
+test('the built-in calendar is read correctly', () => {
+  /* Umm al-Qura puts Rajab 1448 at 10 December 2026. */
+  assert.deepEqual(C.hijriUnderShift(noon('2026-12-10'), 0), { d: 1, m: 7, y: 1448 });
+  assert.deepEqual(C.hijriUnderShift(noon('2026-12-09'), 0), { d: 29, m: 6, y: 1448 });
+});
+test('a month that begins exactly where the calendar says needs no shift', () => {
+  assert.equal(C.shiftForMonthStart(noon('2026-12-10')), 0);
+});
+test('a month announced a day late shifts back, a day early shifts forward', () => {
+  assert.equal(C.shiftForMonthStart(noon('2026-12-11')), -1);
+  assert.equal(C.shiftForMonthStart(noon('2026-12-09')), 1);
+});
+test('the shift found always makes that day read as the 1st', () => {
+  for (const day of ['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']) {
+    const sh = C.shiftForMonthStart(noon(day));
+    assert.notEqual(sh, null, day);
+    assert.equal(C.hijriUnderShift(noon(day), sh).d, 1, day + ' should read as the 1st under shift ' + sh);
+  }
+});
+test('a day too far from any month start is refused rather than silently clamped', () => {
+  assert.equal(C.shiftForMonthStart(noon('2026-12-15')), null);
+  assert.equal(C.shiftForMonthStart(noon('2026-12-20')), null);
+});
+test('the smallest shift is preferred when more than one would work', () => {
+  const sh = C.shiftForMonthStart(noon('2026-12-10'));
+  assert.equal(sh, 0, 'must not pick a larger shift than needed');
+});
+test('the shift never exceeds what the stored setting allows', () => {
+  for (let i = 0; i < 60; i++) {
+    const ms = noon('2026-11-01') + i * 86400000;
+    const sh = C.shiftForMonthStart(ms);
+    if (sh !== null) assert.ok(sh >= -2 && sh <= 2, 'shift ' + sh + ' is outside what firestore.rules accepts');
+  }
+});
+test('it works for a later month too, and respects a 30-day month', () => {
+  /* Rajab 1448 runs 30 days, so Shaban begins 9 January 2027, not the 8th. */
+  assert.deepEqual(C.hijriUnderShift(noon('2027-01-08'), 0), { d: 30, m: 7, y: 1448 });
+  assert.deepEqual(C.hijriUnderShift(noon('2027-01-09'), 0), { d: 1, m: 8, y: 1448 });
+  assert.equal(C.shiftForMonthStart(noon('2027-01-09')), 0);
+  assert.equal(C.shiftForMonthStart(noon('2027-01-10')), -1);
+});
+test('a shift moves the whole calendar, so other dates move with the month start', () => {
+  const sh = C.shiftForMonthStart(noon('2026-12-11'));
+  assert.deepEqual(C.hijriUnderShift(noon('2026-12-12'), sh), { d: 2, m: 7, y: 1448 });
+  assert.deepEqual(C.hijriUnderShift(noon('2026-12-17'), sh), { d: 7, m: 7, y: 1448 });
+});
+
+test('the Hijri date is the India date, so a reader abroad sees the same Urs date', () => {
+  /* 2026-12-08 05:00 UTC is already the 8th in India but still the 7th in Los Angeles. */
+  const inst = Date.parse('2026-12-08T05:00:00Z');
+  const old = process.env.TZ;
+  const seen = [];
+  for (const tz of ['America/Los_Angeles', 'Asia/Kolkata', 'Pacific/Auckland', 'UTC']) {
+    process.env.TZ = tz;
+    seen.push(JSON.stringify(C.hijriUnderShift(inst, 0)));
+  }
+  process.env.TZ = old;
+  assert.equal(new Set(seen).size, 1, 'the Hijri date must not change with the reader: ' + seen.join(' | '));
+});
+test('a fixed shift still lands on the India date, not the reader\'s', () => {
+  const inst = Date.parse('2026-12-10T05:00:00Z');          // 10 December in India
+  assert.deepEqual(C.hijriUnderShift(inst, 0), { d: 1, m: 7, y: 1448 });
+  /* Jumada al-Akhirah 1448 runs 29 days, so a day earlier is the 29th, not the 30th. */
+  assert.deepEqual(C.hijriUnderShift(inst, -1), { d: 29, m: 6, y: 1448 });
+  assert.deepEqual(C.hijriUnderShift(inst, 1), { d: 2, m: 7, y: 1448 });
+});

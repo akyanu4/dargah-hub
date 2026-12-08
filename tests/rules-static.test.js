@@ -105,7 +105,7 @@ test('ads are admin-only to write, readable by anyone, and bounded', () => {
 test('settings allows only the two known documents, each with its own shape', () => {
   const s = block('settings');
   assert.match(s, /id == 'hijri'/); assert.match(s, /id == 'plans'/);
-  assert.match(s, /isFullAdmin\(\) && id == 'hijri'/);
+  assert.match(s, /can\('dargahs'\) && id == 'hijri'/, 'the moon sighting belongs to the dargah job: Urs dates depend on it');
   assert.match(s, /can\('ads'\) && id == 'plans'/);
   assert.ok(!/allow write: if isAdmin\(\);/.test(s), 'an admin must not be able to write any settings document');
 });

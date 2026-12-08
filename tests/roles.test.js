@@ -124,3 +124,31 @@ test('only the whole job sees a Delete button on a dargah page', () => {
   /* The buttons a dargahs-only member may use must not be hidden by the same check. */
   for (const marker of ['data-gchk', 'data-gx']) assert.ok(line.includes(marker), marker + ' should still be offered');
 });
+
+test('the moon sighting is saved through the data layer, logged, and open to the dargahs job', () => {
+  const db = read('js/db.js');
+  assert.match(db, /im\.saveHijri = function/);
+  assert.equal((db.match(/'hijri-set'/g) || []).length, 2, 'both back ends must log it');
+  const rules = read('firestore.rules');
+  assert.match(rules, /can\('dargahs'\) && id == 'hijri'/);
+  const screen = read('js/moonadmin.js');
+  assert.match(screen, /roles\.indexOf\('all'\) >= 0 \|\| roles\.indexOf\('dargahs'\) >= 0/);
+  assert.match(screen, /shiftForMonthStart/, 'the screen must work the shift out from the day entered');
+  /* The form must not be duplicated: the offers screen now links to this one. */
+  assert.ok(!/id="mn"/.test(read('js/offers.js')), 'the old inline moon form should be gone');
+  assert.match(read('js/offers.js'), /#\/adminmoon/);
+});
+
+test('saving a month start records the shift and switches off automatic', async () => {
+  const h = hub(blank('admin+dargahs@demo.test'));
+  await h.DB.saveHijri(-1, false);
+  const s = h.read();
+  assert.deepEqual(s.hijri, { offset: -1, auto: false });
+  const log = Object.values(s.auditLog);
+  assert.equal(log.length, 1);
+  assert.equal(log[0].action, 'hijri-set');
+  assert.match(log[0].detail, /fixed shift -1/);
+  await h.DB.saveHijri(0, true);
+  assert.deepEqual(h.read().hijri, { offset: 0, auto: true });
+  assert.match(Object.values(h.read().auditLog).map((r) => r.detail).join(' '), /automatic/);
+});

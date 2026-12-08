@@ -218,7 +218,7 @@ service cloud.firestore {
     match /settings/{id} {
       allow read: if true;
       allow write: if (
-           (isFullAdmin() && id == 'hijri'
+           (can('dargahs') && id == 'hijri'
              && request.resource.data.keys().hasOnly(['offset', 'updatedAt', 'auto'])
              && request.resource.data.auto is bool
              && request.resource.data.offset is int && request.resource.data.offset >= -2 && request.resource.data.offset <= 2)

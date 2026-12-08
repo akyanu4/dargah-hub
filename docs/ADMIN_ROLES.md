@@ -58,3 +58,18 @@ Hiding a tab is for clarity, not security. The control is `firestore.rules`: `ca
 `can('offers')`, `can('ads')` and `isFullAdmin()`. A member who types another screen's address sees it load and
 then fail on the write, with a message saying they do not have that job. If you change the roles, change them in
 the rules — the tests in `tests/rules-static.test.js` fail if a write is left open to any team member.
+
+## Moon sighting
+
+Urs and other dates on a dargah page are Hijri dates, so the day the month starts decides them. The app works the
+month out from the moon, but the committee in Hyderabad may announce a different day. Setting that is part of the
+**`dargahs`** job, at `#/adminmoon`, because it is dargah dates it affects.
+
+The screen asks for the day the month began, not an abstract offset: enter the date that was announced as the 1st,
+and the app works out the shift and shows what today will read as before you save. A date more than two days from
+where the calendar puts the month start is refused, because that usually means the date was mistyped.
+
+"Back to automatic" returns to working the month out from the moon. Every change is recorded in the Log.
+
+The Hijri date is read from the **India** civil date for everyone. Someone opening the app in the United States sees
+the same Urs date as someone in Hyderabad, and the same date the daily alert uses.

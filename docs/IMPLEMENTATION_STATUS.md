@@ -2,7 +2,7 @@
 
 A = implemented in code. B = tested and verified. C = configured by the owner. D = awaiting approval.
 
-Last updated 2026-12-07. `npm test` runs 99 tests; all pass. **No Firestore rule has ever been executed**: the rules
+Last updated 2026-12-08. `npm test` runs 119 tests; all pass. **No Firestore rule has ever been executed**: the rules
 tests read the rules text, so everything marked "static only" below is unproven behaviour until the Firebase
 emulator can be run (it cannot be installed in this environment).
 
@@ -52,3 +52,5 @@ emulator can be run (it cannot be installed in this environment).
 | Rules emulator tests | Cannot install the emulator here |
 | Legal pages | Needs a lawyer |
 | Live test-data cleanup beyond the three dargahs | Needs the owner's approval; the list is in `RELEASE.md` |
+| Moon sighting screen for the dargahs job (`#/adminmoon`) | yes | yes, in a browser: set a month start, saw the calendar follow it, logged | no | merge + publish rules | Asks for the day the month began and works out the shift; refuses a date more than two days out |
+| Hijri dates anchored to India for every reader | yes | yes, unit tested across four time zones | n/a | merge | Fixes a pre-existing split: the server's alerts used India time, the app used the reader's own time zone |
