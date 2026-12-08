@@ -119,3 +119,19 @@ log holds all six entries from the cleanup.
 Two orphans found in the backup and worth noting: two of the five codes pointed at offer ids that no longer existed,
 and the one order carrying a code (`T2D5KUG9`, Rs 240 discount) had left that code `issued` rather than used. That is
 exactly the reuse the single-use fix now prevents.
+
+## Moon sighting verified live, 2026-12-08
+
+Rules republished by the owner, then checked on the live site signed in as the full admin.
+
+| Check | Result |
+|---|---|
+| `#/adminmoon` loads with the date picker and the back-to-automatic button | yes |
+| It reads the same Hijri date as the Calendar and Upcoming screens | yes, all three show 27 Jumada al-Akhirah 1448 |
+| India anchoring | the browser's own date was 7 December and the app showed the India date, which had already rolled to the 8th |
+| `settings/hijri` write under `can('dargahs')` | **allowed** |
+| The write is recorded | audit entry `hijri-set · automatic` |
+| Effect on behaviour | none: the value written (offset 0, automatic) is the state the app was already in |
+
+The document did not exist before this; it now records "automatic" explicitly. Setting a real month start was not
+done, because it changes the Urs dates everyone sees and there is no announcement to follow yet.
