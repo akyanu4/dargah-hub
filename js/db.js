@@ -35,7 +35,13 @@
     im.adminSetStatus = function (uid, st) { s.vendors[uid].status = st; save(); return Promise.resolve(); };
     function list(o) { return Object.keys(o).map(function (k) { return o[k]; }); }
     function nid(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
-    im.createOrders = function (arr) { var ids = arr.map(function (o) { var id = nid('o'); s.orders[id] = Object.assign({}, o, { id: id, status: 'new', createdAt: Date.now() }); return id; }); save(); return Promise.resolve(ids); };
+    im.createOrders = function (arr) {
+      var coded = arr.filter(function (o) { return o.code; })[0];
+      if (coded) { var r0 = s.redemptions[coded.code]; if (!r0) return Promise.reject(new Error('code-missing')); if (r0.status !== 'issued') return Promise.reject(new Error('code-used')); }
+      var ids = arr.map(function (o) { var id = nid('o'); s.orders[id] = Object.assign({}, o, { id: id, status: 'new', createdAt: Date.now() }); return id; });
+      if (coded) { var r1 = s.redemptions[coded.code]; r1.status = 'attached'; r1.orderId = ids[arr.indexOf(coded)]; }
+      save(); return Promise.resolve(ids);
+    };
     im.getOrder = function (id) { return Promise.resolve(s.orders[id] || null); };
     im.vendorOrders = function () { return Promise.resolve(list(s.orders).filter(function (o) { return o.vendorId === s.user.uid; })); };
     im.setOrderStatus = function (id, st, note) { s.orders[id].status = st; if (note != null) s.orders[id].vendorNote = note; save(); return Promise.resolve(); };
@@ -120,7 +126,25 @@
     im.adminSetStatus = function (uid, st) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'vendors', uid), { status: st }).then(function () { return audit(x, 'vendor-status', 'vendors', uid, st); }); }); };
     function ms(v) { return v && v.toMillis ? v.toMillis() : v; }
     function ord(d) { var o = Object.assign({ id: d.id }, d.data()); o.createdAt = ms(o.createdAt); o.redeemedAt = ms(o.redeemedAt); return o; }
-    im.createOrders = function (arr) { return boot().then(function (x) { return Promise.all(arr.map(function (o) { return x.fs.addDoc(x.fs.collection(db, 'orders'), Object.assign({}, o, { status: 'new', createdAt: x.fs.serverTimestamp() })).then(function (r) { return r.id; }); })); }); };
+    /* Orders that carry an offer code are written in one transaction with the code's attach, so a code cannot land on two orders.
+       The transaction re-reads the code, so a second attempt (another device, another tab) fails instead of double-discounting. */
+    im.createOrders = function (arr) {
+      return boot().then(function (x) {
+        var coded = arr.filter(function (o) { return o.code; })[0];
+        if (!coded) return Promise.all(arr.map(function (o) { return x.fs.addDoc(x.fs.collection(db, 'orders'), Object.assign({}, o, { status: 'new', createdAt: x.fs.serverTimestamp() })).then(function (r) { return r.id; }); }));
+        var rref = x.fs.doc(db, 'redemptions', coded.code);
+        return x.fs.runTransaction(db, function (tx) {
+          return tx.get(rref).then(function (snap) {
+            if (!snap.exists()) throw new Error('code-missing');
+            if (snap.data().status !== 'issued') throw new Error('code-used');
+            var refs = arr.map(function () { return x.fs.doc(x.fs.collection(db, 'orders')); });
+            arr.forEach(function (o, i) { tx.set(refs[i], Object.assign({}, o, { status: 'new', createdAt: x.fs.serverTimestamp() })); });
+            tx.update(rref, { status: 'attached', orderId: refs[arr.indexOf(coded)].id });
+            return refs.map(function (f) { return f.id; });
+          });
+        });
+      });
+    };
     im.getOrder = function (id) { return boot().then(function (x) { return x.fs.getDoc(x.fs.doc(db, 'orders', id)).then(function (d) { return d.exists() ? ord(d) : null; }); }); };
     im.vendorOrders = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.query(x.fs.collection(db, 'orders'), x.fs.where('vendorId', '==', auth.currentUser.uid))).then(function (q) { return q.docs.map(ord); }); }); };
     im.setOrderStatus = function (id, st, note) { return boot().then(function (x) { var u = { status: st, updatedAt: x.fs.serverTimestamp() }; if (note != null) u.vendorNote = note; return x.fs.updateDoc(x.fs.doc(db, 'orders', id), u); }); };

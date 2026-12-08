@@ -63,7 +63,7 @@
   S.mycodes = function () {
     return { title: 'Saved deals', html: '<div id="mc"></div>', bind: function (view) {
       var box = view.querySelector('#mc'), l = myCodes();
-      function st(r, c) { return r && r.status === 'redeemed' ? ['Used', ''] : Date.now() >= until(c) ? ['Expired', ''] : ['Ready to use', ' v']; }
+      function st(r, c) { return r && r.status === 'redeemed' ? ['Used', ''] : r && r.status === 'attached' ? ['On an order', ''] : Date.now() >= until(c) ? ['Expired', ''] : ['Ready to use', ' v']; }
       box.innerHTML = '<h1>My saved deals</h1><p class="muted">Kept on this phone only. Each deal can be used once, any day until the Wednesday before the next Thursday offers. Show the code at the shop.</p>' + (l.length ? l.map(function (c) { return '<div class="box" data-c="' + esc(c.code) + '"><div class="otop"><b>' + esc(c.title) + '</b><span class="tag" data-s>…</span></div><div class="muted">' + esc(c.vname) + '</div><div class="code sm">' + esc(showCode(c.code)) + '</div><div class="muted">Use by ' + esc(fmt(lastDay(c))) + ' (' + esc(left(c)) + ')</div>' + onlineNote(c) + (c.vendorId ? '<a href="#/v/' + esc(c.vendorId) + '">Open the shop</a>' : '') + '</div>'; }).join('') : '<div class="box">No saved deals yet. Open <a href="#/offers"><b>this week\'s offers</b></a> and tap Save this deal.</div>');
       l.slice(0, 20).forEach(function (c) {
         var tag = box.querySelector('[data-c="' + c.code + '"] [data-s]');
@@ -166,6 +166,7 @@
     return DB.getRedemption(order.code).then(function (r) {
       if (!r) throw new Error('The offer code on this order was not found. Check with the buyer before you confirm.');
       if (r.status === 'redeemed') throw new Error('This offer code was already used on another order, so the discount does not apply here. Cancel this order or tell the buyer before you confirm.');
+      if (r.status === 'attached' && r.orderId && order.id && r.orderId !== order.id) throw new Error('This offer code belongs to a different order, so the discount does not apply here. Check with the buyer before you confirm.');
       return DB.redeemCode(order.code);
     });
   }
@@ -217,6 +218,7 @@
             if (r.vendorId !== vendor.id) return say('This code is for a different shop.');
             var o = list.filter(function (x) { return x.id === r.offerId; })[0], title = o ? o.title : 'Offer';
             if (o && chan(o) === 'cart') return say('This offer is for online orders only. Ask the customer to enter the code in the cart instead.');
+            if (r.status === 'attached') return say('This code is on an online order (' + esc(r.orderId || 'order') + '). Handle it from My orders instead of here.');
             if (r.status === 'redeemed') return say('Already used' + (r.redeemedAt ? ' on ' + new Date(r.redeemedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '') + '. Do not give the offer again.');
             if (Date.now() >= weekEnd(r.week).getTime()) return say('This code has expired. Saved deals end on the Wednesday before the next Thursday offers.');
             say('<div class="rbox note ok"><b>Valid code: ' + esc(title) + '</b><div>Give the customer this offer, then mark the code as used.</div><button class="btn full" type="button" data-use="' + esc(code) + '">Mark as used</button></div>');
@@ -314,6 +316,7 @@
             if (!r) return say(note('Code not found.'));
             var o = os2.filter(function (x) { return x.id === r.offerId; })[0], t = (o ? o.title : 'Offer') + ' at ' + vname(r.vendorId);
             if (o && chan(o) === 'cart') return say(note('This offer is for online orders only. The customer should enter the code in the cart.'));
+            if (r.status === 'attached') return say(note('On an online order: ' + t));
             if (r.status === 'redeemed') return say(note('Already used: ' + t));
             if (Date.now() >= weekEnd(r.week).getTime()) return say(note('Expired: ' + t));
             say('<div class="note ok"><b>Valid: ' + esc(t) + '</b><button class="btn full" type="button" data-use="' + esc(code) + '">Mark as used</button></div>');

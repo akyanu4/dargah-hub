@@ -64,7 +64,7 @@
     var body = '';
     if (self.tab === 'orders') {
       body = '<div class="who2"><h2 style="margin:6px 0">Order requests</h2><button class="btn ghost sm" type="button" data-a="refresh">Refresh</button></div>' +
-        (self.orders.length ? self.orders.map(orderRow).join('') : '<div class="box muted">No orders yet. Share your page so buyers can find you. New orders appear here, and buyers can also message you on WhatsApp.</div>');
+        (self.orders.length ? self.orders.map(function (o) { return orderRow(o, self.products); }).join('') : '<div class="box muted">No orders yet. Share your page so buyers can find you. New orders appear here, and buyers can also message you on WhatsApp.</div>');
     } else {
       var items = self.products.map(function (p) {
         return '<div class="mi"><div class="mt">' + (p.img ? '<img alt="" src="' + esc(p.img) + '">' : '<span>No photo</span>') + '</div><div class="mb"><b>' + esc(p.name) + '</b><div class="muted">' + esc(p.cat) + ' · ' + esc(p.price) + (p.hidden ? ' · hidden' : '') + (p.soldOut ? ' · sold out' : '') + '</div><div class="mr"><button class="btn ghost sm" data-a="edit" data-id="' + esc(p.id) + '" type="button">Edit</button><button class="btn ghost sm" data-a="sold" data-id="' + esc(p.id) + '" type="button">' + (p.soldOut ? 'Back in stock' : 'Sold out') + '</button><button class="btn ghost sm" data-a="del" data-id="' + esc(p.id) + '" type="button">Delete</button></div></div></div>';
@@ -76,10 +76,23 @@
   };
   var NEXT = { new: [['confirmed', 'Confirm order'], ['cancelled', 'Cancel']], confirmed: [['shipped', 'Mark shipped or ready'], ['cancelled', 'Cancel']], shipped: [['delivered', 'Mark delivered']], delivered: [], cancelled: [] };
   var ST = { new: 'New', confirmed: 'Confirmed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
-  function orderRow(o) {
+  /* Shown to the vendor when an order's lines do not match their current prices, or its total does not add up.
+     Dargah Hub takes no payment, so the vendor is the one who should see this before they confirm. */
+  function priceWarning(o, products) {
+    if (!root.NoorCore || !root.NoorCore.checkOrderLines) return '';
+    var c = root.NoorCore.checkOrderLines(o.items, o.total, products || []);
+    if (c.ok) return '';
+    var why = [];
+    if (c.totalMismatch) why.push('The total on this order is ' + cur(c.statedTotal) + ', but its items add up to ' + cur(c.lineTotal) + '.');
+    c.priceChanged.forEach(function (p) { why.push('"' + p.name + '" was ordered at ' + cur(p.was) + '. Your price now is ' + cur(p.now) + '.'); });
+    if (c.unknownItems.length) why.push('Not in your item list any more: ' + c.unknownItems.join(', ') + '.');
+    if (c.badLines.length) why.push('These lines look wrong: ' + c.badLines.join(', ') + '.');
+    return '<div class="note err"><b>Check this order before you confirm</b>' + why.map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('') + '<div>Agree the price with the buyer. You collect payment yourself, so nothing is charged by the Hub.</div></div>';
+  }
+  function orderRow(o, products) {
     var wa = digits(o.buyerPhone), t = o.createdAt ? new Date(o.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     return '<div class="box oc' + (o.status === 'new' ? ' newo' : '') + '"><div>' + (o.code ? '<span class="tag v">Offer</span> ' : '') + '<span class="tag' + (o.status === 'new' ? '' : o.status === 'cancelled' ? '' : ' v') + '">' + esc(ST[o.status] || o.status) + '</span> <span class="muted">' + esc(t) + '</span></div>' +
-      '<b>' + esc(o.buyerName) + '</b>' +
+      '<b>' + esc(o.buyerName) + '</b>' + priceWarning(o, products) +
       (o.items || []).map(function (i) { return '<div class="cl"><div class="cb">' + esc(i.qty) + ' × ' + esc(i.name) + '</div><div class="ct">' + esc(cur(i.price * i.qty)) + '</div></div>'; }).join('') +
       '<div class="cl tot"><div class="cb"><b>Total of items</b></div><div class="ct"><b>' + esc(cur(o.total)) + '</b></div></div>' +
       (o.code ? '<div class="note ok"><b>Offer order' + (o.offerTitle ? ': ' + esc(o.offerTitle) : '') + '</b><div>This buyer used an offer code. Give the discount below.</div></div><div class="cl"><div class="cb">Offer code <b>' + esc(String(o.code).slice(0, 4) + '-' + String(o.code).slice(4)) + '</b></div><div class="ct">−' + esc(cur(o.discount)) + '</div></div><div class="cl tot"><div class="cb"><b>To collect from the buyer</b></div><div class="ct"><b>' + esc(cur(Math.max(0, o.total - o.discount))) + '</b></div></div><div class="muted">The code is spent when you confirm this order.</div>' : '') +

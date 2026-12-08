@@ -52,7 +52,7 @@
     if (code.length !== 8) return Promise.resolve({ msg: 'A code has 8 letters and numbers, like K7Q2-9MXD.' });
     return DB.getRedemption(code).then(function (r) {
       if (!r) return { msg: 'This code was not found. Check it and try again.' };
-      if (r.status === 'redeemed') return { msg: 'This code was already used.' };
+      if (r.status !== 'issued') return { msg: r.status === 'attached' ? 'This code is already on another order. Open that order to use it, or ask the vendor to release it.' : 'This code was already used.' };
       if (Date.now() >= HO.weekEnd(r.week).getTime()) return { msg: 'This code has expired. Saved deals end on Wednesday.' };
       var o = HO.offerOf(r.offerId); if (!o) return { msg: 'This offer is no longer available.' };
       if ((o.kind !== 'percent' && o.kind !== 'flat') || HO.chan(o) === 'shop') return { msg: 'This deal is used at the shop. Show the code there.' };
@@ -157,7 +157,8 @@
       lsSet('hub_orders', old.slice(0, 50)); Cart.clear(); location.hash = '#/order/' + ids.join(',');
     }).catch(function (er) {
       btn.disabled = false; btn.textContent = 'Send order request';
-      fail('We could not send your order. ' + (/permission/i.test(er.message || '') ? 'The shop is not fully set up yet. Please contact the vendor on WhatsApp.' : 'Check your connection and try again.'));
+      var m = String(er && er.message || '');
+      fail('We could not send your order. ' + (/code-used|code-missing/.test(m) ? 'The offer code was just used somewhere else, so it no longer applies. Remove the code and send again.' : /permission/i.test(m) ? 'The shop is not fully set up yet. Please contact the vendor on WhatsApp.' : 'Check your connection and try again.'));
     });
   }
 

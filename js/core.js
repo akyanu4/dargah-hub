@@ -303,6 +303,39 @@
   function isOfferWeekCurrent(key, ms) { return ms >= offerWeekStartMs(key) && ms < offerWeekEndMs(key); }
   function isThursdayKey(key) { var q = String(key).split('-'); return /^\d{4}-\d{2}-\d{2}$/.test(key) && new Date(Date.UTC(+q[0], +q[1] - 1, +q[2])).getUTCDay() === 4; }
 
+  /* ---------- order integrity ----------
+     Dargah Hub never takes payment: the vendor confirms the order and collects from the buyer. So an order's lines are
+     checked when the vendor reads them, rather than trusted. Compares each line with the vendor's current price list and
+     with the order's own stated total, and reports what does not add up. Pure: no DOM, no network.
+     items:    [{ pid, name, price, qty }] as stored on the order
+     total:    the order's stated total
+     products: the vendor's current items, [{ id, raw, price }]
+     Money is compared in whole paise to keep floating point out of it. */
+  function checkOrderLines(items, total, products) {
+    var list = Array.isArray(items) ? items : [], now = Array.isArray(products) ? products : [];
+    var cents = function (n) { return Math.round((typeof n === 'number' && isFinite(n) ? n : 0) * 100); };
+    var find = function (pid) {
+      for (var i = 0; i < now.length; i++) { var p = now[i]; if (String(p.raw != null ? p.raw : p.id) === String(pid) || String(p.id) === String(pid)) return p; }
+      return null;
+    };
+    var lineTotal = 0, priceChanged = [], unknown = [], bad = [];
+    list.forEach(function (it) {
+      var qty = typeof it.qty === 'number' && it.qty > 0 ? it.qty : 0, price = cents(it.price);
+      if (!qty || price < 0 || !(typeof it.price === 'number' && isFinite(it.price))) bad.push(String(it.name || it.pid || ''));
+      lineTotal += price * qty;
+      var p = find(it.pid);
+      if (!p) { unknown.push(String(it.name || it.pid || '')); return; }
+      if (cents(p.price) !== price) priceChanged.push({ name: String(it.name || p.name || ''), was: it.price, now: p.price });
+    });
+    var stated = cents(total);
+    return {
+      statedTotal: stated / 100, lineTotal: lineTotal / 100,
+      totalMismatch: stated !== lineTotal,
+      priceChanged: priceChanged, unknownItems: unknown, badLines: bad,
+      ok: stated === lineTotal && !priceChanged.length && !unknown.length && !bad.length
+    };
+  }
+
   return {
     KAABA: KAABA, HALQA: HALQA, SERIES: SERIES,
     qiblaBearing: qiblaBearing, distanceKm: distanceKm, compassPoint: compassPoint,
@@ -310,6 +343,7 @@
     nextHalqa: nextHalqa, formatCountdown: formatCountdown, buildHalqaICS: buildHalqaICS,
     classifyUpload: classifyUpload, mergeFeed: mergeFeed, uploadsPlaylistId: uploadsPlaylistId,
     METHODS: METHODS, PRAYERS: PRAYERS, prayerTimes: prayerTimes, nextPrayer: nextPrayer, civilDate: civilDate, formatClock: formatClock,
+    checkOrderLines: checkOrderLines,
     offerWeekKey: offerWeekKey, offerWeekStartMs: offerWeekStartMs, offerWeekEndMs: offerWeekEndMs, isOfferWeekCurrent: isOfferWeekCurrent, isThursdayKey: isThursdayKey
   };
 });

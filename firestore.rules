@@ -116,12 +116,16 @@ service cloud.firestore {
         && (d.get('kind', 'other') != 'percent' || d.get('value', 0) <= 90)
         && d.status in ['pending','approved','rejected'];
     }
+    /* The India-time week (Thursday 00:00 to the next Thursday 00:00) that a week key names. IST is UTC+5:30 all year. */
+    function weekStartMs(w) { return timestamp.date(int(w[0:4]), int(w[5:7]), int(w[8:10])).toMillis() - 19800000; }
+    function weekIsNow(w) { return request.time.toMillis() >= weekStartMs(w) && request.time.toMillis() < weekStartMs(w) + 604800000; }
     function okRedemption(d) {
-      return d.keys().hasOnly(['offerId','vendorId','week','status','createdAt'])
+      return d.keys().hasOnly(['offerId','vendorId','week','status','createdAt','orderId'])
         && d.offerId is string && d.offerId.size() > 0 && d.offerId.size() <= 40
         && d.vendorId is string && d.vendorId.size() > 0 && d.vendorId.size() <= 128
         && d.week is string && d.week.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && timestamp.date(int(d.week[0:4]), int(d.week[5:7]), int(d.week[8:10])).toMillis() % 604800000 == 0
         && d.status == 'issued' && d.createdAt == request.time
+        && weekIsNow(d.week)
         && get(/databases/$(database)/documents/offers/$(d.offerId)).data.status == 'approved'
         && get(/databases/$(database)/documents/offers/$(d.offerId)).data.vendorId == d.vendorId
         && get(/databases/$(database)/documents/offers/$(d.offerId)).data.week == d.week;
@@ -221,8 +225,14 @@ service cloud.firestore {
       allow get: if true;
       allow list: if signedIn() && (resource.data.vendorId == request.auth.uid || isAdmin());
       allow create: if code.matches('^[A-HJ-KM-NP-Z2-9]{8}$') && okRedemption(request.resource.data);
-      allow update: if signedIn() && (resource.data.vendorId == request.auth.uid || isAdmin()) && resource.data.status == 'issued'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','redeemedAt']) && request.resource.data.status == 'redeemed';
+      // A buyer (no account) attaches the code to one online order. Done inside a transaction with the order create, so the
+      // same code cannot be attached to two orders. Only the vendor or an admin then spends it.
+      allow update: if (resource.data.status == 'issued'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','orderId'])
+          && request.resource.data.status == 'attached'
+          && request.resource.data.orderId is string && request.resource.data.orderId.size() > 0 && request.resource.data.orderId.size() <= 40)
+        || (signedIn() && (resource.data.vendorId == request.auth.uid || isAdmin()) && resource.data.status in ['issued','attached']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','redeemedAt']) && request.resource.data.status == 'redeemed');
       allow delete: if isAdmin();
     }
 

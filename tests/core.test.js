@@ -86,3 +86,37 @@ test('only a Thursday is a valid offer week', () => {
   assert.equal(C.isThursdayKey('2026-12-3'), false);
   assert.equal(C.isThursdayKey('nonsense'), false);
 });
+
+/* Order integrity. Dargah Hub takes no payment, so an order's lines are checked when the vendor reads them. */
+const line = (over) => Object.assign({ pid: 'p1', name: 'Attar 12 ml', price: 250, qty: 2 }, over || {});
+test('an order whose lines match the vendor price list and its own total is clean', () => {
+  const c = C.checkOrderLines([line()], 500, [{ id: 'p1', price: 250 }]);
+  assert.equal(c.ok, true); assert.equal(c.lineTotal, 500); assert.equal(c.totalMismatch, false);
+});
+test('a tampered total is reported, with both figures', () => {
+  const c = C.checkOrderLines([line()], 1, [{ id: 'p1', price: 250 }]);
+  assert.equal(c.ok, false); assert.equal(c.totalMismatch, true); assert.equal(c.statedTotal, 1); assert.equal(c.lineTotal, 500);
+});
+test('a tampered line price is reported against the vendor current price', () => {
+  const c = C.checkOrderLines([line({ price: 1 })], 2, [{ id: 'p1', price: 250 }]);
+  assert.equal(c.ok, false);
+  assert.deepEqual(c.priceChanged, [{ name: 'Attar 12 ml', was: 1, now: 250 }]);
+});
+test('an item no longer in the vendor list is reported, not silently priced', () => {
+  const c = C.checkOrderLines([line()], 500, []);
+  assert.equal(c.ok, false); assert.deepEqual(c.unknownItems, ['Attar 12 ml']);
+});
+test('a product matches by its raw id as well as its display id', () => {
+  assert.equal(C.checkOrderLines([line()], 500, [{ id: 'f-p1', raw: 'p1', price: 250 }]).ok, true);
+});
+test('nonsense quantities and prices are flagged rather than counted', () => {
+  const c = C.checkOrderLines([line({ qty: 0 }), line({ pid: 'p2', name: 'Oud', price: 'free' })], 500, [{ id: 'p1', price: 250 }, { id: 'p2', price: 300 }]);
+  assert.equal(c.ok, false); assert.equal(c.badLines.length, 2);
+});
+test('money is compared in paise, so repeating decimals do not raise a false alarm', () => {
+  const c = C.checkOrderLines([line({ price: 0.1, qty: 3 })], 0.3, [{ id: 'p1', price: 0.1 }]);
+  assert.equal(c.totalMismatch, false, '0.1 x 3 must equal 0.3');
+});
+test('an order with no items and a total is flagged', () => {
+  assert.equal(C.checkOrderLines([], 999, []).ok, false);
+});
