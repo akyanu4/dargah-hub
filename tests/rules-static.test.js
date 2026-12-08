@@ -61,3 +61,13 @@ test('admin claims screen shows role and evidence link (guards against a silent 
   const s = fs.readFileSync(__dirname + '/../js/sell.js', 'utf8');
   assert.ok(s.includes('Role: ') && s.includes('Evidence link'));
 });
+
+test('every demo vendor, product and ad is flagged sample:true, and the app hides samples unless platform.showSamples is true', () => {
+  for (const f of ['vendors', 'products', 'ads']) {
+    const a = JSON.parse(fs.readFileSync(__dirname + '/../data/' + f + '.json', 'utf8'));
+    assert.ok(a.length > 0 && a.every((x) => x.sample === true), f);
+  }
+  const app = fs.readFileSync(__dirname + '/../js/app.js', 'utf8');
+  assert.ok(app.includes('showSamples === true') && app.includes('r[2].filter(keep)') && app.includes('r[4].filter(keep)'));
+  assert.notEqual(JSON.parse(fs.readFileSync(__dirname + '/../data/platform.json', 'utf8')).showSamples, true);
+});

@@ -210,7 +210,10 @@
   }
   document.getElementById('back').addEventListener('click', function () { if (history.length > 1) history.back(); else location.hash = '#/'; });
   Promise.all([get('data/platform.json'), get('data/dargahs/index.json'), get('data/vendors.json'), get('data/products.json'), get('data/ads.json'), get('data/categories.json')]).then(function (r) {
-    D.platform = r[0]; D.offers = []; D.vendors = r[2]; D.products = r[3]; D.ads = r[4]; D.categories = r[5];
+    D.platform = r[0]; D.offers = [];
+    /* Demo shops, products and ads are marked sample:true. They stay hidden unless platform.json sets showSamples to true (for local testing). Real vendors come from Firestore. */
+    var keep = function (x) { return D.platform.showSamples === true || !(x && x.sample === true); };
+    D.vendors = r[2].filter(keep); D.products = r[3].filter(keep); D.ads = r[4].filter(keep); D.categories = r[5];
     return Promise.all(r[1].map(function (id) { return get('data/dargahs/' + id + '.json'); }));
   }).then(function (ds) {
     D.dargahs = ds; document.title = D.platform.name;
