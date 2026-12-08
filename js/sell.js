@@ -184,7 +184,7 @@
       var box = view.querySelector('#ad'), tab = 'vendors', cache = {};
       if (DB.mode === 'off') { box.innerHTML = '<div class="box">Accounts are not switched on.</div>'; return; }
       function when(ms) { try { return ms ? new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; } catch (e) { return ''; } }
-      function tabs(c) { return '<div class="who2"><span></span><a class="btn sm" href="#/adminoffers">Weekly offers and alerts</a></div><div class="tabs"><button type="button" data-t="vendors" class="' + (tab === 'vendors' ? 'on' : '') + '">Vendors' + (c.pend ? ' <span class="cnt">' + c.pend + '</span>' : '') + '</button><button type="button" data-t="orders" class="' + (tab === 'orders' ? 'on' : '') + '">Orders' + (c.ords ? ' <span class="cnt">' + c.ords + '</span>' : '') + '</button><button type="button" data-t="dargahs" class="' + (tab === 'dargahs' ? 'on' : '') + '">Dargahs</button><button type="button" data-t="claims" class="' + (tab === 'claims' ? 'on' : '') + '">Claims' + (c.cls ? ' <span class="cnt">' + c.cls + '</span>' : '') + '</button><button type="button" data-t="leads" class="' + (tab === 'leads' ? 'on' : '') + '">Requests' + (c.leads ? ' <span class="cnt">' + c.leads + '</span>' : '') + '</button><button type="button" data-t="reports" class="' + (tab === 'reports' ? 'on' : '') + '">Reports' + (c.reps ? ' <span class="cnt">' + c.reps + '</span>' : '') + '</button><button type="button" data-t="import" class="' + (tab === 'import' ? 'on' : '') + '">Import</button></div>'; }
+      function tabs(c) { return '<div class="who2"><span></span><a class="btn sm" href="#/adminoffers">Weekly offers and alerts</a></div><div class="tabs"><button type="button" data-t="vendors" class="' + (tab === 'vendors' ? 'on' : '') + '">Vendors' + (c.pend ? ' <span class="cnt">' + c.pend + '</span>' : '') + '</button><button type="button" data-t="orders" class="' + (tab === 'orders' ? 'on' : '') + '">Orders' + (c.ords ? ' <span class="cnt">' + c.ords + '</span>' : '') + '</button><button type="button" data-t="dargahs" class="' + (tab === 'dargahs' ? 'on' : '') + '">Dargahs</button><button type="button" data-t="claims" class="' + (tab === 'claims' ? 'on' : '') + '">Claims' + (c.cls ? ' <span class="cnt">' + c.cls + '</span>' : '') + '</button><button type="button" data-t="leads" class="' + (tab === 'leads' ? 'on' : '') + '">Requests' + (c.leads ? ' <span class="cnt">' + c.leads + '</span>' : '') + '</button><button type="button" data-t="reports" class="' + (tab === 'reports' ? 'on' : '') + '">Reports' + (c.reps ? ' <span class="cnt">' + c.reps + '</span>' : '') + '</button><button type="button" data-t="log" class="' + (tab === 'log' ? 'on' : '') + '">Log</button><button type="button" data-t="import" class="' + (tab === 'import' ? 'on' : '') + '">Import</button></div>'; }
       function vendorsHtml(vs) {
         var order = { pending: 0, approved: 1, rejected: 2 }; vs.sort(function (a, b) { return (order[a.status] || 0) - (order[b.status] || 0); });
         return vs.map(function (v) { return '<div class="box"><b>' + esc(v.name) + '</b> <span class="tag">' + esc(v.status) + '</span>' + (v.verified ? '<span class="tag v">Verified</span>' : '') + '<div class="muted">' + esc(v.city) + ' · ' + (v.type === 'shop' ? 'has a shop' : 'sells here') + '</div><div class="muted">' + esc(v.about) + '</div>' + (v.shopUrl ? '<div><a href="' + esc(v.shopUrl) + '" target="_blank" rel="noopener">' + esc(v.shopUrl) + '</a></div>' : '') + '<div class="muted">WhatsApp ' + esc(v.whatsapp) + ' ' + esc(v.phone || '') + ' ' + esc(v.contactEmail || '') + '</div><div class="mr"><button class="btn sm" data-s="approved" data-id="' + esc(v.id) + '" type="button">Approve</button><button class="btn ghost sm" data-s="rejected" data-id="' + esc(v.id) + '" type="button">Reject</button><button class="btn ghost sm" data-s="pending" data-id="' + esc(v.id) + '" type="button">Pause</button>' + (String(v.id).indexOf('imp-') === 0 ? '<button class="btn ghost sm" data-dv="' + esc(v.id) + '" type="button">Delete vendor and items</button>' : '') + '<button class="btn ghost sm" data-vf="' + (v.verified ? '0' : '1') + '" data-id="' + esc(v.id) + '" type="button">' + (v.verified ? 'Remove badge' : 'Give Verified badge') + '</button></div></div>'; }).join('') || '<div class="box muted">No vendors yet.</div>';
@@ -209,13 +209,37 @@
           '<label class="fld">CSV file<input id="imf" type="file" accept=".csv,text/csv"></label>' +
           '<label class="rd"><input type="checkbox" id="imap" checked><span>Approve these vendors now (they go live in the shop)</span></label><label class="rd"><input type="checkbox" id="imv"><span>Give them the Verified badge</span></label></div><div id="imr">' + (imsg || '') + '</div>';
       }
+      /* Where each page stands on checking. A page listed from public sources is re-checked once a year; a page the keeper
+         confirmed carries their date. "Record a check today" stamps the date and leaves an entry in the Log. */
+      function vstate(g) { return root.NoorCore && root.NoorCore.verificationState ? root.NoorCore.verificationState(g.lastVerified, Date.now(), 365) : { state: 'never', ageDays: null }; }
+      function vtag(g) {
+        var v = vstate(g);
+        if (v.state === 'never') return '<span class="tag">Never checked</span>';
+        if (v.state === 'due') return '<span class="tag">Check due · ' + Math.floor(v.ageDays / 30) + ' months old</span>';
+        return '';
+      }
       function dargahsHtml(gs) {
-        gs.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
-        return '<p class="muted">Dargah pages in the database. Hidden pages are not shown to visitors. Add or update many at once from the Import tab.</p>' + (gs.map(function (g) {
-          return '<div class="box"><b>' + esc(g.name) + '</b> ' + (g.hidden ? '<span class="tag">Hidden</span>' : '') + (g.verified ? '<span class="tag v">Verified</span>' : '') + (g.confirmed ? '<span class="tag v">Confirmed</span>' : '<span class="tag">Not confirmed</span>') + (g.ownerUid ? '<span class="tag v">Claimed</span>' : '') +
+        var rank = function (g) { var v = vstate(g); return v.state === 'never' ? 0 : v.state === 'due' ? 1 : 2; };
+        gs.sort(function (a, b) { return rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)); });
+        var todo = gs.filter(function (g) { return rank(g) < 2; }).length;
+        return '<p class="muted">Dargah pages in the database. Hidden pages are not shown to visitors. Add or update many at once from the Import tab.</p>' +
+          (todo ? '<div class="box"><b>' + todo + ' page' + (todo === 1 ? '' : 's') + ' to check</b><div class="muted">Pages never checked, or last checked over a year ago, are listed first. Call the dargah or visit, then record the check so the date on the page is true.</div></div>' : '') + (gs.map(function (g) {
+          return '<div class="box"><b>' + esc(g.name) + '</b> ' + vtag(g) + ' ' + (g.hidden ? '<span class="tag">Hidden</span>' : '') + (g.verified ? '<span class="tag v">Verified</span>' : '') + (g.confirmed ? '<span class="tag v">Confirmed</span>' : '<span class="tag">Not confirmed</span>') + (g.ownerUid ? '<span class="tag v">Claimed</span>' : '') +
             '<div class="muted">' + esc(g.city || '') + (g.source ? ' · Source: ' + esc(g.source) : '') + (g.lastVerified ? ' · Verified ' + esc(g.lastVerified) : '') + '</div>' +
-            '<div class="mr"><a class="btn ghost sm" href="#/d/' + esc(g.id) + '">Open</a><button class="btn ghost sm" type="button" data-gx="hidden" data-v="' + (g.hidden ? '0' : '1') + '" data-id="' + esc(g.id) + '">' + (g.hidden ? 'Show' : 'Hide') + '</button><button class="btn ghost sm" type="button" data-gx="verified" data-v="' + (g.verified ? '0' : '1') + '" data-id="' + esc(g.id) + '">' + (g.verified ? 'Remove badge' : 'Verified badge') + '</button><button class="btn ghost sm" type="button" data-gx="confirmed" data-v="' + (g.confirmed ? '0' : '1') + '" data-id="' + esc(g.id) + '">' + (g.confirmed ? 'Mark unconfirmed' : 'Mark confirmed') + '</button><button class="btn ghost sm" type="button" data-gdel="' + esc(g.id) + '">Delete</button></div></div>';
+            '<div class="mr"><a class="btn ghost sm" href="#/d/' + esc(g.id) + '">Open</a><button class="btn ghost sm" type="button" data-gchk="1" data-id="' + esc(g.id) + '">Record a check today</button><button class="btn ghost sm" type="button" data-gx="hidden" data-v="' + (g.hidden ? '0' : '1') + '" data-id="' + esc(g.id) + '">' + (g.hidden ? 'Show' : 'Hide') + '</button><button class="btn ghost sm" type="button" data-gx="verified" data-v="' + (g.verified ? '0' : '1') + '" data-id="' + esc(g.id) + '">' + (g.verified ? 'Remove badge' : 'Verified badge') + '</button><button class="btn ghost sm" type="button" data-gx="confirmed" data-v="' + (g.confirmed ? '0' : '1') + '" data-id="' + esc(g.id) + '">' + (g.confirmed ? 'Mark unconfirmed' : 'Mark confirmed') + '</button><button class="btn ghost sm" type="button" data-gdel="' + esc(g.id) + '">Delete</button></div></div>';
         }).join('') || '<div class="box muted">No dargah pages yet. Use the Import tab.</div>');
+      }
+      /* Admin actions, newest first. The collection is append-only: nobody, admin included, can edit or remove an entry. */
+      var ACT = { 'vendor-status': 'Vendor status', 'vendor-verified': 'Vendor verified badge', 'lead-status': 'Request handled', 'report-status': 'Report handled', 'product-hidden': 'Item hidden', 'vendor-delete': 'Vendor deleted', 'offer-status': 'Offer status', 'claim-status': 'Claim decision', 'dargah-owner': 'Dargah keeper set', 'dargah-update': 'Dargah changed', 'dargah-delete': 'Dargah deleted' };
+      function logHtml(rows) {
+        if (!rows) return '<div class="box muted">Loading the log…</div>';
+        if (rows.err) return '<div class="box muted">Could not read the log. If this is the first time, it appears once an approval or change has been recorded.</div>';
+        return '<p class="muted">What the team has approved, changed or removed. Entries cannot be edited or deleted, by anyone. Newest first.</p>' +
+          (rows.map(function (r) {
+            return '<div class="box"><b>' + esc(ACT[r.action] || r.action) + '</b>' + (r.detail ? ' <span class="tag">' + esc(r.detail) + '</span>' : '') +
+              '<div class="muted">' + esc(r.coll) + ' · ' + esc(r.target) + '</div>' +
+              '<div class="muted">' + esc(when(r.at)) + ' · by ' + esc(String(r.uid || '').slice(0, 8)) + '…</div></div>';
+          }).join('') || '<div class="box muted">Nothing recorded yet.</div>');
       }
       function claimsHtml(cs) {
         cs.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
@@ -315,12 +339,12 @@
       }
       function paint() {
         var c = { pend: cache.vs.filter(function (v) { return v.status === 'pending'; }).length, leads: cache.ls.filter(function (l) { return l.status === 'new'; }).length, reps: cache.rs.filter(function (r) { return r.status === 'new'; }).length, ords: cache.os.filter(function (o) { return o.status === 'new'; }).length, cls: cache.cl.filter(function (x) { return x.status === 'new'; }).length };
-        box.innerHTML = '<h1>Admin</h1>' + tabs(c) + (tab === 'vendors' ? vendorsHtml(cache.vs) : tab === 'leads' ? leadsHtml(cache.ls) : tab === 'reports' ? reportsHtml(cache.rs) : tab === 'orders' ? ordersHtml(cache.os) : tab === 'dargahs' ? dargahsHtml(cache.gs) : tab === 'claims' ? claimsHtml(cache.cl) : importHtml());
+        box.innerHTML = '<h1>Admin</h1>' + tabs(c) + (tab === 'vendors' ? vendorsHtml(cache.vs) : tab === 'leads' ? leadsHtml(cache.ls) : tab === 'reports' ? reportsHtml(cache.rs) : tab === 'orders' ? ordersHtml(cache.os) : tab === 'dargahs' ? dargahsHtml(cache.gs) : tab === 'claims' ? claimsHtml(cache.cl) : tab === 'log' ? logHtml(cache.lg) : importHtml());
       }
       function load() {
         DB.isAdmin().then(function (ok) {
           if (!ok) { box.innerHTML = '<div class="box">This page is for the Dargah Hub team. <a href="#/sell"><b>Sign in</b></a> with the admin account.</div>'; return; }
-          return Promise.all([DB.adminVendors(), DB.adminLeads(), DB.adminReports(), DB.adminOrders(), DB.adminDargahs().catch(function () { return []; }), DB.adminClaims().catch(function () { return []; })]).then(function (r) { cache.vs = r[0]; cache.ls = r[1]; cache.rs = r[2]; cache.os = r[3]; cache.gs = r[4]; cache.cl = r[5]; paint(); });
+          return Promise.all([DB.adminVendors(), DB.adminLeads(), DB.adminReports(), DB.adminOrders(), DB.adminDargahs().catch(function () { return []; }), DB.adminClaims().catch(function () { return []; }), DB.adminAuditLog(200).catch(function () { var e = []; e.err = 1; return e; })]).then(function (r) { cache.vs = r[0]; cache.ls = r[1]; cache.rs = r[2]; cache.os = r[3]; cache.gs = r[4]; cache.cl = r[5]; cache.lg = r[6]; paint(); });
         }).catch(function (e) { box.innerHTML = '<div class="box">Could not load. ' + esc(e.message) + '</div>'; });
       }
       function done(p) { return p.then(function () { if (root.HubApp) root.HubApp.stale(); }).then(load).catch(function (er) { alert(er.message); }); }
@@ -344,7 +368,8 @@
           return;
         }
         if (b.getAttribute('data-a') === 'ost') { var st = b.getAttribute('data-s'); if (st === 'cancelled' && !confirm('Cancel this order?')) return; b.disabled = true; var ao = cache.os.filter(function (x) { return x.id === id; })[0]; (st === 'confirmed' && root.HubOffers ? root.HubOffers.useCode(ao) : Promise.resolve()).then(function () { return done(DB.setOrderStatus(id, st)); }, function (er) { b.disabled = false; alert(er.message); }); return; }
-        if (b.hasAttribute('data-gx')) { var fld = b.getAttribute('data-gx'), obj = {}; obj[fld] = b.getAttribute('data-v') === '1'; if (fld === 'confirmed' && obj.confirmed) obj.lastVerified = new Date().toISOString().slice(0, 10); done(DB.adminUpdateDargah(id, obj)); return; }
+        if (b.hasAttribute('data-gchk')) { var g0 = cache.gs.filter(function (x) { return x.id === id; })[0] || {}; if (!confirm('Record that ' + (g0.name || 'this page') + ' was checked today? This stamps today\'s date on the page and leaves an entry in the Log.')) return; done(DB.adminUpdateDargah(id, { lastVerified: root.NoorCore.istToday(Date.now()) })); return; }
+        if (b.hasAttribute('data-gx')) { var fld = b.getAttribute('data-gx'), obj = {}; obj[fld] = b.getAttribute('data-v') === '1'; if (fld === 'confirmed' && obj.confirmed) obj.lastVerified = root.NoorCore.istToday(Date.now()); done(DB.adminUpdateDargah(id, obj)); return; }
         if (b.hasAttribute('data-gdel')) { if (confirm('Delete this dargah page? This cannot be undone.')) done(DB.adminDeleteDargah(b.getAttribute('data-gdel'))); return; }
         if (b.hasAttribute('data-ca')) {
           var cl = cache.cl.filter(function (x) { return x.id === id; })[0]; if (!cl) return; var st2 = b.getAttribute('data-ca');

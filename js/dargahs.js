@@ -109,7 +109,7 @@
               var fail = function (t) { var n = form.querySelector('.note'); if (n) n.remove(); form.insertAdjacentHTML('beforeend', note(t)); };
               if (!https(g('wb')) || !https(g('mp'))) return fail('Website and map links must start with https://');
               var wa = digits(g('wa')); if (wa && (wa.length < 8 || wa.length > 15)) return fail('WhatsApp must be 8 to 15 digits with country code.');
-              var la = g('la'), lo = g('lo'), upd = { tagline: g('tg'), about: g('ab'), address: g('ad'), phone: g('ph'), whatsapp: wa, email: g('em'), website: g('wb'), map: g('mp'), timings: parseTimings(g('tm')), events: parseEvents(g('ev')), confirmed: true, lastVerified: new Date().toISOString().slice(0, 10) };
+              var la = g('la'), lo = g('lo'), upd = { tagline: g('tg'), about: g('ab'), address: g('ad'), phone: g('ph'), whatsapp: wa, email: g('em'), website: g('wb'), map: g('mp'), timings: parseTimings(g('tm')), events: parseEvents(g('ev')), confirmed: true, lastVerified: root.NoorCore.istToday(Date.now()) };
               if (la || lo) { var a = parseFloat(la), o = parseFloat(lo); if (!(a >= -90 && a <= 90 && o >= -180 && o <= 180)) return fail('Latitude and longitude must both be valid numbers.'); upd.lat = a; upd.lon = o; }
               var btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Saving…';
               DB.saveMyDargah(id, upd).then(function () { if (H()) H().stale(); btn.disabled = false; btn.textContent = 'Save and confirm'; var n = form.querySelector('.note'); if (n) n.remove(); form.insertAdjacentHTML('beforeend', note('Saved. Your page is now marked as confirmed.', true)); })

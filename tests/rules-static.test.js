@@ -71,3 +71,10 @@ test('every demo vendor, product and ad is flagged sample:true, and the app hide
   assert.ok(app.includes('showSamples === true') && app.includes('r[2].filter(keep)') && app.includes('r[4].filter(keep)'));
   assert.notEqual(JSON.parse(fs.readFileSync(__dirname + '/../data/platform.json', 'utf8')).showSamples, true);
 });
+
+test('every admin action that changes data writes an audit entry, in both back ends', () => {
+  const d = fs.readFileSync(__dirname + '/../js/db.js', 'utf8');
+  for (const a of ['vendor-status', 'vendor-verified', 'vendor-delete', 'offer-status', 'claim-status', 'dargah-owner', 'dargah-update', 'dargah-delete', 'lead-status', 'report-status', 'product-hidden'])
+    assert.equal((d.match(new RegExp("'" + a + "'", 'g')) || []).length, 2, a + ' must be logged in the live and mock back ends');
+  assert.ok(d.includes('im.adminAuditLog'));
+});

@@ -336,6 +336,24 @@
     };
   }
 
+  /* ---------- directory verification ----------
+     A dargah page listed from public sources should be re-checked from time to time, and a page the keeper confirmed
+     carries the date they confirmed it. Given the stored "YYYY-MM-DD" (India dates), says where it stands.
+     Returns { state: 'never' | 'current' | 'due', ageDays }. staleDays defaults to 365. */
+  function verificationState(lastVerified, nowMs, staleDays) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(lastVerified || ''));
+    if (!m) return { state: 'never', ageDays: null };
+    var then = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    /* Date.UTC rolls impossible dates over (month 13, day 45), so check it round-trips to what was written. */
+    if (!isFinite(then) || new Date(then).toISOString().slice(0, 10) !== m[0]) return { state: 'never', ageDays: null };
+    var today = Date.UTC(istParts(nowMs).y, istParts(nowMs).m - 1, istParts(nowMs).d);
+    var age = Math.round((today - then) / DAY);
+    if (age < 0) return { state: 'current', ageDays: age };
+    return { state: age >= (staleDays || 365) ? 'due' : 'current', ageDays: age };
+  }
+  /* Today in India as "YYYY-MM-DD": the date to stamp on a check recorded now. */
+  function istToday(nowMs) { var p = istParts(nowMs); return p.y + '-' + pad(p.m) + '-' + pad(p.d); }
+
   return {
     KAABA: KAABA, HALQA: HALQA, SERIES: SERIES,
     qiblaBearing: qiblaBearing, distanceKm: distanceKm, compassPoint: compassPoint,
@@ -343,7 +361,7 @@
     nextHalqa: nextHalqa, formatCountdown: formatCountdown, buildHalqaICS: buildHalqaICS,
     classifyUpload: classifyUpload, mergeFeed: mergeFeed, uploadsPlaylistId: uploadsPlaylistId,
     METHODS: METHODS, PRAYERS: PRAYERS, prayerTimes: prayerTimes, nextPrayer: nextPrayer, civilDate: civilDate, formatClock: formatClock,
-    checkOrderLines: checkOrderLines,
+    checkOrderLines: checkOrderLines, verificationState: verificationState, istToday: istToday,
     offerWeekKey: offerWeekKey, offerWeekStartMs: offerWeekStartMs, offerWeekEndMs: offerWeekEndMs, isOfferWeekCurrent: isOfferWeekCurrent, isThursdayKey: isThursdayKey
   };
 });

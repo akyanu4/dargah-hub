@@ -120,3 +120,28 @@ test('money is compared in paise, so repeating decimals do not raise a false ala
 test('an order with no items and a total is flagged', () => {
   assert.equal(C.checkOrderLines([], 999, []).ok, false);
 });
+
+/* Directory verification: a listed page should be re-checked, and the page shows when it last was. */
+const T = Date.parse('2026-12-07T12:00:00Z');
+test('a page that was never checked is marked so, not treated as current', () => {
+  for (const v of ['', null, undefined, 'nonsense', '2026-13-45', '18-10-2026']) assert.equal(C.verificationState(v, T).state, 'never', String(v));
+});
+test('a check inside a year is current, and older than a year is due', () => {
+  assert.equal(C.verificationState('2026-10-18', T).state, 'current');
+  assert.equal(C.verificationState('2026-01-01', T).state, 'current');
+  assert.equal(C.verificationState('2025-01-01', T).state, 'due');
+});
+test('the one-year boundary is exact and the window is adjustable', () => {
+  assert.equal(C.verificationState('2025-12-08', T).ageDays, 364);
+  assert.equal(C.verificationState('2025-12-08', T).state, 'current');
+  assert.equal(C.verificationState('2025-12-07', T).ageDays, 365);
+  assert.equal(C.verificationState('2025-12-07', T).state, 'due');
+  assert.equal(C.verificationState('2026-10-18', T, 30).state, 'due', 'a 30-day window makes a 50-day-old check due');
+});
+test('the date stamped on a check is the India date, not the date where the admin is sitting', () => {
+  assert.equal(C.istToday(Date.parse('2026-12-07T18:35:00Z')), '2026-12-08', 'past midnight in India');
+  assert.equal(C.istToday(Date.parse('2026-12-07T18:25:00Z')), '2026-12-07');
+  const old = process.env.TZ;
+  for (const tz of ['America/Los_Angeles', 'Pacific/Auckland', 'UTC']) { process.env.TZ = tz; assert.equal(C.istToday(T), '2026-12-07', tz); }
+  process.env.TZ = old;
+});
