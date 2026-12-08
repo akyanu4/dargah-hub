@@ -2,18 +2,69 @@
 const PROJECT = 'siddiqgulshan-25903';
 const clean = (v) => String(v || '').replace(/[\s"']/g, '');
 
-/* Is the caller a signed-in Dargah Hub admin? Reads admins/<uid> with the caller's own Firebase token. */
+/* ---------- Firebase ID tokens ----------
+   A caller's ID token is verified here before it is used for anything: RS256 signature against Google's published
+   certificates, then issuer, audience and expiry. Without this step the token's own contents decide who the caller
+   claims to be, which is not the same as who they are. */
+const CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+let certCache = { at: 0, ttl: 0, certs: null };
+
+async function googleCerts(fetchImpl) {
+  const now = Date.now();
+  if (certCache.certs && now - certCache.at < certCache.ttl) return certCache.certs;
+  const r = await (fetchImpl || fetch)(CERT_URL);
+  if (!r.ok) throw new Error('certs ' + r.status);
+  const certs = await r.json();
+  const maxAge = /max-age=(\d+)/.exec(r.headers.get('cache-control') || '');
+  certCache = { at: now, ttl: maxAge ? Math.max(60, Number(maxAge[1])) * 1000 : 3600000, certs };
+  return certs;
+}
+
+/* Verifies a Firebase ID token and returns { uid } or { error }. `certs` is the kid-to-certificate map from Google.
+   Pure apart from the crypto: no network, so it can be tested with a locally generated key. */
+function verifyIdToken(token, certs, nowMs, project) {
+  const crypto = require('crypto');
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) return { error: 'malformed token' };
+  let head, body;
+  try {
+    head = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
+    body = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+  } catch (e) { return { error: 'malformed token' }; }
+  if (head.alg !== 'RS256') return { error: 'unexpected algorithm' };
+  const pem = certs && certs[head.kid];
+  if (!pem) return { error: 'unknown signing key' };
+  let okSig = false;
+  try {
+    const key = new crypto.X509Certificate(pem).publicKey;
+    okSig = crypto.createVerify('RSA-SHA256').update(parts[0] + '.' + parts[1]).verify(key, Buffer.from(parts[2], 'base64url'));
+  } catch (e) { return { error: 'signature could not be checked' }; }
+  if (!okSig) return { error: 'bad signature' };
+  const sec = Math.floor(nowMs / 1000), skew = 60;
+  if (body.iss !== 'https://securetoken.google.com/' + project) return { error: 'wrong issuer' };
+  if (body.aud !== project) return { error: 'wrong audience' };
+  if (!(Number(body.exp) > sec - skew)) return { error: 'expired token' };
+  if (!(Number(body.iat) <= sec + skew)) return { error: 'token issued in the future' };
+  if (Number(body.auth_time) && Number(body.auth_time) > sec + skew) return { error: 'token issued in the future' };
+  const uid = String(body.sub || body.user_id || '');
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(uid)) return { error: 'no subject' };
+  return { uid };
+}
+
+/* Is the caller a signed-in Dargah Hub admin? The token is verified first, then admins/<uid> is read with that same
+   token, so the Firestore rule (a user may read only their own admin document) has to agree as well. */
 async function adminCheck(req) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization || '');
   if (!m) return { ok: false, status: 401, error: 'Please sign in again.' };
-  let uid;
-  try { uid = JSON.parse(Buffer.from(m[1].split('.')[1], 'base64url').toString()).user_id; } catch (e) { uid = ''; }
-  if (!uid || !/^[A-Za-z0-9_-]{6,128}$/.test(uid)) return { ok: false, status: 401, error: 'Please sign in again.' };
+  let v;
+  try { v = verifyIdToken(m[1], await googleCerts(), Date.now(), PROJECT); }
+  catch (e) { return { ok: false, status: 502, error: 'Could not check your sign-in. Try again.' }; }
+  if (v.error) return { ok: false, status: 401, error: 'Please sign in again.' };
   try {
-    const chk = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/admins/${uid}`, { headers: { Authorization: 'Bearer ' + m[1] } });
+    const chk = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/admins/${v.uid}`, { headers: { Authorization: 'Bearer ' + m[1] } });
     if (chk.status !== 200) return { ok: false, status: 403, error: 'Only the Dargah Hub admin can do this.' };
   } catch (e) { return { ok: false, status: 502, error: 'Could not check your admin access. Try again.' }; }
-  return { ok: true, uid };
+  return { ok: true, uid: v.uid };
 }
 
 const siteUrl = () => (process.env.SITE_URL || 'https://dargah-hub.vercel.app').replace(/\/$/, '');
@@ -63,4 +114,4 @@ async function runQuery(collection, filters, limit) {
 }
 const eq = (field, value) => ({ fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: typeof value === 'boolean' ? { booleanValue: value } : { stringValue: String(value) } } });
 
-module.exports = { PROJECT, clean, adminCheck, sendPush, runQuery, eq, siteUrl };
+module.exports = { PROJECT, clean, adminCheck, sendPush, runQuery, eq, siteUrl, verifyIdToken, googleCerts };

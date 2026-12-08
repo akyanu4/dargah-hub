@@ -9,6 +9,7 @@
 const crypto = require('crypto');
 const { PROJECT, adminCheck, sendPush, runQuery, eq, siteUrl } = require('./_lib');
 const { setMode, parseWhen, matches, istDay, addDays, ymd } = require('./_hijri');
+const Core = require('../js/core.js');   // the same week logic the app uses, so the two cannot drift apart
 
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
@@ -65,14 +66,17 @@ async function plan(nowMs, opts) {
   const due = dueEvents(await loadDargahs(), target, opts.monthly);
   const em = eventMessage(due, label);
   if (em) items.push({ kind: 'events', title: em.title, message: em.message, path: '/#/upcoming', count: due.length });
-  if (today.getUTCDay() === 4 && !opts.skipOffers) {
+  /* Offers run Thursday to Thursday in India time. The week key comes from NoorCore so that the alert, the app and the
+     Firestore rules all name the same week. */
+  const week = Core.offerWeekKey(nowMs);
+  if (week === ymd(today) && !opts.skipOffers) {
     try {
-      const offers = await runQuery('offers', [eq('status', 'approved'), eq('week', ymd(today))], 200);
+      const offers = await runQuery('offers', [eq('status', 'approved'), eq('week', week)], 200);
       const shops = new Set(offers.map((o) => o.vendorId)).size;
       if (shops) items.push({ kind: 'offers', title: 'New offers this week', message: shops + ' shop' + (shops === 1 ? ' has' : 's have') + ' offers until next Thursday. Tap to see them.', path: '/#/offers', count: shops });
     } catch (e) { /* no offers alert if they cannot be read */ }
   }
-  return { day: ymd(today), target: ymd(target), items };
+  return { day: ymd(today), target: ymd(target), week: week, items };
 }
 
 module.exports = async (req, res) => {
