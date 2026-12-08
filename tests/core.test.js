@@ -202,3 +202,42 @@ test('at most six plans and eight features are shown, and prices keep two decima
 test('no plans at all is an empty list, never an error', () => {
   for (const raw of [null, undefined, {}, { plans: null }, { plans: 'none' }]) assert.deepEqual(C.cleanPlans(raw), []);
 });
+
+/* Uploading dargah pages: a page is matched by an id made from its name and city, so a different spelling would add a
+   second page rather than correct the first. The upload preview warns about that before anything is saved. */
+const ex = [
+  { id: 'imp-dargah-aghapura-hyderabad', name: 'Dargah Aghapura', city: 'Hyderabad' },
+  { id: 'imp-dargah-haji-ali-mumbai', name: 'Dargah Haji Ali', city: 'Mumbai' }
+];
+const row = (id, name, city) => ({ id, data: { name, city } });
+test('a row whose id is already listed is an update, with no warning', () => {
+  const r = C.findLookalikes([row('imp-dargah-aghapura-hyderabad', 'Dargah Aghapura', 'Hyderabad')], ex)[0];
+  assert.ok(r.updates); assert.deepEqual(r.lookalikes, []);
+});
+test('a differently spelled name for a page already listed is flagged', () => {
+  for (const name of ['Hazrat Dargah Aghapura', 'dargah  aghapura', 'Dargah Aghapura (R.A.)', 'Mazar Aghapura']) {
+    const r = C.findLookalikes([row('imp-x-' + name.length, name, 'Hyderabad')], ex)[0];
+    assert.equal(r.lookalikes.length, 1, name + ' should have been flagged');
+    assert.equal(r.lookalikes[0].name, 'Dargah Aghapura');
+  }
+});
+test('a genuinely different dargah is not flagged', () => {
+  for (const name of ['Dargah Bandar Nawaz', 'Dargah Aghapura East', 'Dargah Yousufain']) {
+    assert.deepEqual(C.findLookalikes([row('imp-new', name, 'Hyderabad')], ex)[0].lookalikes, [], name);
+  }
+});
+test('the name is read from where the import puts it, not guessed', () => {
+  /* buildDargahPack returns { id, data: { name, ... } }; reading row.name instead gives undefined. */
+  assert.equal(C.findLookalikes([row('imp-a', 'Dargah Example', 'Pune')], [])[0].name, 'Dargah Example');
+  assert.equal(C.findLookalikes([{ id: 'imp-b', name: 'Flat Shape', city: 'Pune' }], [])[0].name, 'Flat Shape');
+});
+test('the common words in a dargah name are ignored when comparing, but something must be left', () => {
+  assert.equal(C.normName('Dargah Hazrat Syed Shah Baba R.A.'), '');
+  assert.equal(C.normName('Dargah Aghapura'), 'aghapura');
+  assert.deepEqual(C.findLookalikes([row('imp-c', 'Dargah Hazrat Baba', 'X')], ex)[0].lookalikes, [], 'an all-common name must not match everything');
+});
+test('no pages listed yet, or no rows, is handled without error', () => {
+  assert.deepEqual(C.findLookalikes([], ex), []);
+  assert.deepEqual(C.findLookalikes(null, null), []);
+  assert.equal(C.findLookalikes([row('imp-a', 'Dargah One', 'X')], [])[0].lookalikes.length, 0);
+});

@@ -26,17 +26,26 @@
         }
         var ds = pack.dargahs || [];
         if (!ds.length) return '<div class="box muted">That file has no dargah rows.</div>';
-        var known = {};
-        mine.forEach(function (d) { known[d.id] = d; });
-        var fresh = ds.filter(function (d) { return !known[d.id]; });
-        var again = ds.filter(function (d) { return known[d.id]; });
-        return '<div class="box"><b>Ready to upload: ' + ds.length + ' page' + (ds.length === 1 ? '' : 's') + '</b>' +
-          '<div class="muted">' + fresh.length + ' new, ' + again.length + ' already listed (those will be updated).</div>' +
-          (again.length ? '<div class="muted">A page whose keeper has taken it over is left alone, and told to you afterwards.</div>' : '') +
-          '<ul>' + ds.slice(0, 40).map(function (d) {
-            return '<li>' + esc(d.name || d.id) + (d.city ? ' · ' + esc(d.city) : '') + (known[d.id] ? ' <span class="tag">update</span>' : ' <span class="tag v">new</span>') + '</li>';
-          }).join('') + '</ul>' + (ds.length > 40 ? '<p class="muted">and ' + (ds.length - 40) + ' more.</p>' : '') +
-          '<button class="btn full" type="button" id="ugo">Upload these ' + ds.length + ' page' + (ds.length === 1 ? '' : 's') + '</button>' +
+        var rows = root.NoorCore.findLookalikes(ds, mine);
+        var fresh = rows.filter(function (r) { return !r.updates; }).length;
+        var again = rows.length - fresh;
+        var dup = rows.filter(function (r) { return r.lookalikes.length; });
+        return '<div class="box"><b>Ready to upload: ' + rows.length + ' page' + (rows.length === 1 ? '' : 's') + '</b>' +
+          '<div class="muted">' + fresh + ' new, ' + again + ' already listed (those will be updated).</div>' +
+          (again ? '<div class="muted">A page whose keeper has taken it over is left alone, and told to you afterwards.</div>' : '') +
+          (dup.length ? '<div class="note err"><b>Check these first: ' + dup.length + ' may already be listed under a different spelling</b>' +
+            '<p>A page is matched by its name and city, so a different spelling adds a second page instead of correcting the first.</p>' +
+            dup.map(function (r) {
+              return '<div>“' + esc(r.name) + '”' + (r.city ? ', ' + esc(r.city) : '') + ' looks like ' +
+                r.lookalikes.map(function (e) { return '“' + esc(e.name) + '”' + (e.city ? ', ' + esc(e.city) : ''); }).join(' or ') + '</div>';
+            }).join('') +
+            '<p>If it is the same place, copy the name and city exactly as they are listed. If it really is a different dargah, carry on.</p></div>' : '') +
+          '<ul>' + rows.slice(0, 40).map(function (r) {
+            return '<li>' + esc(r.name || r.id) + (r.city ? ' · ' + esc(r.city) : '') +
+              (r.updates ? ' <span class="tag">update</span>' : ' <span class="tag v">new</span>') +
+              (r.lookalikes.length ? ' <span class="tag">check</span>' : '') + '</li>';
+          }).join('') + '</ul>' + (rows.length > 40 ? '<p class="muted">and ' + (rows.length - 40) + ' more.</p>' : '') +
+          '<button class="btn full" type="button" id="ugo">Upload these ' + rows.length + ' page' + (rows.length === 1 ? '' : 's') + '</button>' +
           '<button class="btn ghost full" type="button" id="ucan">Choose a different file</button></div>';
       }
       function paint() {

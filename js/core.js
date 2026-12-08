@@ -384,6 +384,32 @@
     }).slice(0, 6);
   }
 
+  /* ---------- uploading dargah pages ----------
+     A page's id is made from its name and city, so a different spelling makes a different id and would add a second
+     page instead of correcting the first. Given the rows about to be uploaded and the pages already listed, says which
+     rows look like a page that is already there under another id, so the person uploading can check before saving.
+     Matching ignores case, punctuation, and the words that nearly every name starts with. */
+  function normName(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/\b(dargah|darbar|mazar|mazaar|astana|khanqah|hazrat|hz|syed|sayyed|shah|baba|sarkar|r a|ra|rh|rahmatullah|alaih|alaihi|sahib|saheb|the|of|at|in)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function findLookalikes(rows, existing) {
+    var byId = {}, byName = {};
+    (existing || []).forEach(function (e) {
+      byId[e.id] = e;
+      var k = normName(e.name);
+      if (k) { byName[k] = byName[k] || []; byName[k].push(e); }
+    });
+    return (rows || []).map(function (row) {
+      var name = (row.data && row.data.name) || row.name || '';
+      var known = byId[row.id] || null;
+      var same = known ? [] : (byName[normName(name)] || []);
+      return { id: row.id, name: name, city: (row.data && row.data.city) || row.city || '', updates: known, lookalikes: same };
+    });
+  }
+
   return {
     KAABA: KAABA, HALQA: HALQA, SERIES: SERIES,
     qiblaBearing: qiblaBearing, distanceKm: distanceKm, compassPoint: compassPoint,
@@ -391,7 +417,7 @@
     nextHalqa: nextHalqa, formatCountdown: formatCountdown, buildHalqaICS: buildHalqaICS,
     classifyUpload: classifyUpload, mergeFeed: mergeFeed, uploadsPlaylistId: uploadsPlaylistId,
     METHODS: METHODS, PRAYERS: PRAYERS, prayerTimes: prayerTimes, nextPrayer: nextPrayer, civilDate: civilDate, formatClock: formatClock,
-    checkOrderLines: checkOrderLines, verificationState: verificationState, istToday: istToday, adRunning: adRunning, cleanPlans: cleanPlans,
+    checkOrderLines: checkOrderLines, verificationState: verificationState, istToday: istToday, adRunning: adRunning, cleanPlans: cleanPlans, normName: normName, findLookalikes: findLookalikes,
     offerWeekKey: offerWeekKey, offerWeekStartMs: offerWeekStartMs, offerWeekEndMs: offerWeekEndMs, isOfferWeekCurrent: isOfferWeekCurrent, isThursdayKey: isThursdayKey
   };
 });
