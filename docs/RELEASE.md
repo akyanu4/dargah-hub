@@ -26,13 +26,25 @@ Nothing ambiguous is on this list. If anything is unclear when the time comes, l
 
 ## 2. Legal — **owner**, needs a lawyer
 
-- `privacy.html` is 5 lines; `terms.html` is 7. Neither is enough to list on Google Play or to charge a fee.
-- The privacy notice must say, in plain words, what the app actually does: prayer logs, tasbeeh counts, saved
-  deals, location and Qibla data stay on the phone and are never sent anywhere; a buyer's name, phone and address
-  go to the vendor they ordered from and to the Hub team; push notifications go through OneSignal.
-- The terms must cover: the Hub introduces buyers and vendors and is not the seller; the vendor sets the price,
-  confirms and delivers; the Hub takes no payment; how a listing is removed; how a dargah asks for its page to be
-  changed or taken down.
+Both pages already exist and are substantial drafts (about 3,000 words of text each, last updated 17 October 2026).
+Each says on its face that it is a draft awaiting a lawyer. An earlier version of this audit called them "5 lines"
+on the strength of a line count; that was wrong, and the content is in fact detailed.
+
+What `privacy.html` already covers: what stays on the phone (city, calculation settings, tasbeeh counts, prayer
+marks, cart, past orders, saved contact details); that a tapped location is used on the phone and not sent; what
+leaves the device (Vercel server logs, Google Fonts seeing an IP, Firebase for orders); who can see an order; and
+that payment and delivery are the vendor's.
+
+What `terms.html` already covers: the Hub is a listing platform and not the seller; an order request is not a sale
+until the vendor confirms; price, availability and delivery are the vendor's; vendors handle returns, refunds and
+tax including GST; the two-day reply expectation; what may not be listed; a yearly listing fee and that paid
+placement is labelled Sponsored.
+
+What is still needed:
+- A lawyer's review, as both pages themselves ask for.
+- Check the privacy page against Google Play's data-safety questions if the Android app goes ahead, and add
+  OneSignal push notifications, which the page does not currently mention.
+- Add refund and cancellation terms if listing fees start being collected. See `PAYMENTS.md`.
 - A grievance contact and a response time are already shown on the Contact page and must match what the terms say.
 - If listing fees start, add refund and cancellation terms. See `PAYMENTS.md`.
 

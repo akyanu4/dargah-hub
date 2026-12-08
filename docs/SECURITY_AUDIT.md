@@ -29,4 +29,4 @@ See the table in PRODUCTION_AUDIT.md (items 1 to 11). Highest: keeper self-confi
 1. Enable Firebase App Check for Firestore (Config).
 2. Keep `CRON_SECRET`, `ONESIGNAL_API_KEY` only in Vercel settings.
 3. Review the CSP report-only output on a preview deploy, then switch to enforcing.
-4. Add a second admin account so access is not a single person.
+4. Add a second admin account so access is not a single person. Roles are set per member: see `ADMIN_ROLES.md`.

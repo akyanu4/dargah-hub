@@ -36,8 +36,8 @@ build. The order should be: test the compass on real phones → if it is genuine
    fingerprint. Without it the app shows a browser address bar, which defeats the point. This file can only be
    written once the key exists.
 4. **Store listing material**: a short and full description, a feature graphic, at least two screenshots, and a
-   privacy policy URL that actually answers Play's data-safety questions. The current `privacy.html` is five lines
-   and is not enough — see the legal checklist in `RELEASE.md`.
+   privacy policy URL that answers Play's data-safety questions. `privacy.html` is already a detailed draft; it
+   needs a lawyer's review and a line about OneSignal push notifications — see the checklist in `RELEASE.md`.
 5. **A data-safety declaration**. What the app collects is small and worth stating plainly: prayer logs, tasbeeh
    counts, saved deals and location never leave the phone; a name, phone and address are sent only when a buyer
    chooses to place an order; push notifications use OneSignal.

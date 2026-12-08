@@ -16,3 +16,43 @@
 
 ## Manual checks on a real phone (owner)
 Qibla compass on Android and iPhone; prayer times in two cities; install as app; push permission and one test alert; offer save and show-code flow across a Wednesday/Thursday change; claim submission and admin approval.
+
+
+## End-to-end run on the live site, 2026-12-07 (after the rules were published)
+
+Done through the app in a browser, signed in as the full admin. No production record was created, changed or
+deleted: the cart item and followed page used for testing were device-local and have been cleared.
+
+| Check | Result |
+|---|---|
+| 20 routes load (public pages, tools, account pages, admin) | All render, no page errors |
+| All 6 Tools links and all 13 More links followed | Every one resolves; no broken link |
+| `privacy.html`, `terms.html`, manifest, both icons | All 200 |
+| Roles are live and backwards compatible | My admin record has **no** `roles` field, and reads of dargahs, vendors, orders, claims, the audit log and ads all succeed — so the default to the whole job works in the published rules |
+| All 8 admin tabs | Each loads real data: 6 vendors, 6 orders, 34 dargahs, 1 claim, empty states elsewhere |
+| Upload dargahs: a vendor file | Refused, with no upload button offered |
+| Upload dargahs: a row with latitude 99 | Listed as a numbered row to fix, no upload offered |
+| Upload dargahs: a valid file | Preview shown; **nothing uploaded** |
+| Shop: browse, open a product, add to cart | Works |
+| Checkout with an empty form, then a 3-digit phone | Both refused before any write |
+| Checkout with a code that does not exist | "This code was not found" — the lookup reads the live collection |
+| Order count before and after all of the above | 6 before, 6 after: nothing was written |
+| Security headers | HSTS, nosniff, X-Frame-Options DENY, Referrer-Policy and the report-only CSP all present |
+| CSP violations across 15 route loads, including the Google map iframe | **None.** The CSP looks safe to switch from report-only to enforcing |
+| Service worker | Active, 53 files cached, `hub-v44` |
+| WhatsApp number | Live on the Contact page as `wa.me/919347524980` |
+
+### Found by this run, now fixed on the `upload-fixes` branch
+- The upload preview showed the generated id instead of the dargah's name (the import puts it at `row.data.name`).
+- A page already listed under a slightly different name was reported as new. Because the id is built from the name
+  and city, uploading it would have added a second page rather than correcting the first. The preview now warns.
+
+### Also corrected
+This plan and the audit previously described `privacy.html` and `terms.html` as five and seven lines. That came
+from a line count; both are in fact detailed drafts of about 3,000 words. See `RELEASE.md`.
+
+### Still not proven
+Write paths through the published rules were not exercised: a batch of deliberately invalid writes against
+production was blocked before it ran, and no valid write was made so as not to put test data into live data.
+So `can('dargahs')`, `can('shop')`, `can('ads')`, the Thursday-week check and the single-use code transaction are
+still unverified **against the live rules**, although every read path is now proven and the logic is unit-tested.
