@@ -1,14 +1,17 @@
 # QA test plan
 
-## Automated (run: `npm test`, Node 18+)
+## Automated (run: `npm test`, Node 18+). 83 tests, all passing.
 | File | Covers | Kind |
 |---|---|---|
-| `tests/core.test.js` | Qibla bearing and distance, compass heading, prayer times (order, Hanafi vs Shafi, DST city), offer weeks (India time, Wed/Thu boundary, month/year/leap year, any phone time zone, expiry, Thursday check) | Executed, real logic |
-| `tests/rules-static.test.js` | Text checks on `firestore.rules` and `vercel.json` | Executed, **static only** |
+| `tests/core.test.js` | Qibla bearing and distance, compass heading, prayer times (order, Hanafi vs Shafi, a DST city), offer weeks (India time, the Wed/Thu boundary, month, year and leap-year ends, any phone time zone, expiry, the Thursday check), order line and total checks, verification ages and India date stamps, ad date windows, plan cleaning | Executed, real logic |
+| `tests/orders-codes.test.js` | One offer code cannot reach two orders; a refused order writes nothing; missing, spent and multi-vendor cases | Executed against the mock back end, which mirrors the live transaction |
+| `tests/api-auth.test.js` | Firebase ID token verification with locally signed tokens: good token, forged signature, wrong key, **claimed admin uid**, expiry, wrong project, unknown key id, `alg` swaps, malformed input, path traversal in the subject. Also that the alert job and the app agree on every Thursday for two years | Executed, real crypto |
+| `tests/a11y-seo.test.js` | WCAG contrast for every text colour on both surfaces in light and dark mode, white on the primary button, skip link, focus rings, the live region, `aria-current`, page titles, sharing metadata, robots and sitemap agreement, image loading | Executed; the contrast helper is itself checked against known WCAG values |
+| `tests/rules-static.test.js` | Text checks on `firestore.rules`, `vercel.json`, the audit-log wiring and the demo-data flags | Executed, **static only** |
 
 ## Not yet automated (planned)
 - Rules emulator tests (`@firebase/rules-unit-testing`): keeper cannot change `ownerUid`/`hidden`/`name`; claim duplicate denied; non-Thursday week denied; redemption double use denied. **Not executed**; needs the emulator.
-- Browser tests (Playwright): home, dargahs, offers, qibla, shop, more load without page errors (done by hand: no errors after the branch changes). Claim form and admin screens need a signed-in account and were **not** exercised.
+- Browser checks done by hand with Playwright, not yet automated: every main route loads with no page errors; the admin audit log, the verification due-list and "record a check"; adding a listing plan and seeing it on the Join page; adding a sponsored slot and seeing it labelled Sponsored on the home page; skip link, focus ring and announcement behaviour. These ran against the mock back end because this environment cannot reach Firebase.
 - API tests for `events-alert` planning with a fixed date.
 
 ## Manual checks on a real phone (owner)
