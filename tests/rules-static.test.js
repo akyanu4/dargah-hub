@@ -17,8 +17,11 @@ test('no catch-all and no unconditional write', () => {
   assert.doesNotMatch(rules, /allow [^:\n]*(write|create|update|delete)[^:\n]*: if true;/);
 });
 test('the set of unconditional public reads is exactly the reviewed one (see SECURITY_AUDIT.md); adding one must be deliberate', () => {
+  /* Reviewed and intended: dargah pages, one redemption looked up by its own code, settings (the moon-sighting shift
+     and the published plans), and ads. Each is content the app shows to a visitor who is not signed in.
+     If this count changes, say in SECURITY_AUDIT.md which collection was opened and why. */
   const n = (rules.match(/allow (read|get|list)[^:\n]*: if true;/g) || []).length;
-  assert.equal(n, 4);
+  assert.equal(n, 5);
 });
 test('admin documents can never be written from a client', () => {
   assert.match(block('admins'), /allow write: if false/);
@@ -77,4 +80,24 @@ test('every admin action that changes data writes an audit entry, in both back e
   for (const a of ['vendor-status', 'vendor-verified', 'vendor-delete', 'offer-status', 'claim-status', 'dargah-owner', 'dargah-update', 'dargah-delete', 'lead-status', 'report-status', 'product-hidden'])
     assert.equal((d.match(new RegExp("'" + a + "'", 'g')) || []).length, 2, a + ' must be logged in the live and mock back ends');
   assert.ok(d.includes('im.adminAuditLog'));
+});
+
+test('ads are admin-only to write, readable by anyone, and bounded', () => {
+  const a = block('ads');
+  assert.match(a, /allow read: if true/);
+  assert.match(a, /allow create, update: if isAdmin\(\) && okAd\(request\.resource\.data\)/);
+  assert.match(a, /allow delete: if isAdmin\(\)/);
+  assert.match(rules, /d\.slot in \['home','shop','dargah'\]/);
+  assert.match(rules, /d\.active is bool/);
+});
+test('settings allows only the two known documents, each with its own shape', () => {
+  const s = block('settings');
+  assert.match(s, /id == 'hijri'/); assert.match(s, /id == 'plans'/);
+  assert.match(s, /allow write: if isAdmin\(\)/);
+  assert.ok(!/allow write: if isAdmin\(\);/.test(s), 'an admin must not be able to write any settings document');
+});
+test('firestore.rules brackets balance', () => {
+  let d = 0;
+  for (const ch of rules) { if ('({['.includes(ch)) d++; else if (')}]'.includes(ch)) d--; assert.ok(d >= 0, 'closed too early'); }
+  assert.equal(d, 0);
 });

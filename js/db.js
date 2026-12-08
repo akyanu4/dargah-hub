@@ -13,7 +13,7 @@
   function mockStore() { try { return JSON.parse(localStorage.getItem('hub_mock') || '{}'); } catch (e) { return {}; } }
   function mockSave(s) { try { localStorage.setItem('hub_mock', JSON.stringify(s)); } catch (e) {} }
   function mockImpl() {
-    var s = mockStore(); s.vendors = s.vendors || {}; s.products = s.products || {}; s.orders = s.orders || {}; s.leads = s.leads || {}; s.reports = s.reports || {}; s.dargahs = s.dargahs || {}; s.claims = s.claims || {}; s.auditLog = s.auditLog || {}; s.offers = s.offers || {}; s.redemptions = s.redemptions || {}; s.user = s.user || null;
+    var s = mockStore(); s.vendors = s.vendors || {}; s.products = s.products || {}; s.orders = s.orders || {}; s.leads = s.leads || {}; s.reports = s.reports || {}; s.dargahs = s.dargahs || {}; s.claims = s.claims || {}; s.auditLog = s.auditLog || {}; s.ads = s.ads || {}; s.offers = s.offers || {}; s.redemptions = s.redemptions || {}; s.user = s.user || null;
     function save() { mockSave(s); }
     api.user = s.user; var im = {};
     im.signIn = function (email) { s.user = { uid: 'u_' + email.replace(/\W/g, ''), email: email }; api.user = s.user; save(); emit(); return Promise.resolve(); };
@@ -30,9 +30,14 @@
     im.myProducts = function () { return Promise.resolve(Object.keys(s.products).map(function (k) { return s.products[k]; }).filter(function (p) { return p.vendorId === s.user.uid; })); };
     im.saveProduct = function (d) { var id = d.id || 'm' + Date.now(); s.products[id] = Object.assign({}, s.products[id] || {}, d, { id: id, vendorId: s.user.uid }); save(); return Promise.resolve(id); };
     im.deleteProduct = function (id) { delete s.products[id]; save(); return Promise.resolve(); };
-    im.live = function () { var vs = Object.keys(s.vendors).map(function (k) { return s.vendors[k]; }).filter(function (v) { return v.status === 'approved'; }); var ok = {}; vs.forEach(function (v) { ok[v.id] = 1; }); return Promise.resolve({ vendors: vs, products: Object.keys(s.products).map(function (k) { return s.products[k]; }).filter(function (p) { return ok[p.vendorId] && !p.hidden; }), dargahs: Object.keys(s.dargahs).map(function (k) { return s.dargahs[k]; }).filter(function (g) { return !g.hidden; }), offers: Object.keys(s.offers).map(function (k) { return s.offers[k]; }).filter(function (o) { return o.status === 'approved' && ok[o.vendorId]; }) }); };
+    im.live = function () { var vs = Object.keys(s.vendors).map(function (k) { return s.vendors[k]; }).filter(function (v) { return v.status === 'approved'; }); var ok = {}; vs.forEach(function (v) { ok[v.id] = 1; }); return Promise.resolve({ vendors: vs, products: Object.keys(s.products).map(function (k) { return s.products[k]; }).filter(function (p) { return ok[p.vendorId] && !p.hidden; }), dargahs: Object.keys(s.dargahs).map(function (k) { return s.dargahs[k]; }).filter(function (g) { return !g.hidden; }), offers: Object.keys(s.offers).map(function (k) { return s.offers[k]; }).filter(function (o) { return o.status === 'approved' && ok[o.vendorId]; }) , ads: Object.keys(s.ads || {}).map(function (k) { return s.ads[k]; })}); };
     im.adminVendors = function () { return Promise.resolve(Object.keys(s.vendors).map(function (k) { return s.vendors[k]; })); };
     function mlog(action, coll, target, detail) { s.auditLog = s.auditLog || {}; var id = nid('a'); s.auditLog[id] = { id: id, uid: (s.user || {}).uid || '', action: action, coll: coll, target: String(target), detail: String(detail || ''), at: Date.now() }; }
+    im.adminAds = function () { return Promise.resolve(list(s.ads || {})); };
+    im.saveAd = function (a) { s.ads = s.ads || {}; var id = a.id || nid('ad'); s.ads[id] = Object.assign({}, a, { id: id }); mlog(a.id ? 'ad-update' : 'ad-create', 'ads', id, a.slot + ' ' + (a.active ? 'on' : 'off')); save(); return Promise.resolve(id); };
+    im.deleteAd = function (id) { delete (s.ads || {})[id]; mlog('ad-delete', 'ads', id, ''); save(); return Promise.resolve(); };
+    im.getPlans = function () { return Promise.resolve(s.plans || null); };
+    im.savePlans = function (p) { s.plans = p; mlog('plans-update', 'settings', 'plans', (p.plans || []).length + ' plans'); save(); return Promise.resolve(); };
     im.adminAuditLog = function (max) { return Promise.resolve(list(s.auditLog || {}).sort(function (a, b) { return b.at - a.at; }).slice(0, max || 200)); };
     im.adminSetStatus = function (uid, st) { s.vendors[uid].status = st; mlog('vendor-status', 'vendors', uid, st); save(); return Promise.resolve(); };
     function list(o) { return Object.keys(o).map(function (k) { return o[k]; }); }
@@ -117,9 +122,9 @@
     im.deleteProduct = function (id) { return boot().then(function (x) { return x.fs.deleteDoc(x.fs.doc(db, 'products', id)); }); };
     im.live = function () {
       return boot().then(function (x) {
-        return Promise.all([x.fs.getDocs(x.fs.query(x.fs.collection(db, 'vendors'), x.fs.where('status', '==', 'approved'))), x.fs.getDocs(x.fs.collection(db, 'products')), x.fs.getDocs(x.fs.query(x.fs.collection(db, 'dargahs'), x.fs.where('hidden', '==', false))).catch(function () { return { docs: [] }; }), x.fs.getDocs(x.fs.query(x.fs.collection(db, 'offers'), x.fs.where('status', '==', 'approved'), x.fs.where('week', 'in', weekOf()))).catch(function () { return { docs: [] }; })]).then(function (r) {
+        return Promise.all([x.fs.getDocs(x.fs.query(x.fs.collection(db, 'vendors'), x.fs.where('status', '==', 'approved'))), x.fs.getDocs(x.fs.collection(db, 'products')), x.fs.getDocs(x.fs.query(x.fs.collection(db, 'dargahs'), x.fs.where('hidden', '==', false))).catch(function () { return { docs: [] }; }), x.fs.getDocs(x.fs.query(x.fs.collection(db, 'offers'), x.fs.where('status', '==', 'approved'), x.fs.where('week', 'in', weekOf()))).catch(function () { return { docs: [] }; }), x.fs.getDocs(x.fs.collection(db, 'ads')).catch(function () { return { docs: [] }; })]).then(function (r) {
           var vs = r[0].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), ok = {}; vs.forEach(function (v) { ok[v.id] = 1; });
-          return { vendors: vs, products: r[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).filter(function (p) { return ok[p.vendorId] && !p.hidden; }), dargahs: r[2].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), offers: r[3].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).filter(function (o) { return ok[o.vendorId]; }) };
+          return { vendors: vs, products: r[1].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).filter(function (p) { return ok[p.vendorId] && !p.hidden; }), dargahs: r[2].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }), offers: r[3].docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).filter(function (o) { return ok[o.vendorId]; }) , ads: (r[4] && r[4].docs ? r[4].docs : []).map(function (d) { return Object.assign({ id: d.id }, d.data()); })};
         });
       });
     };
@@ -194,6 +199,17 @@
     };
     function docs(q) { return q.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); }
     im.adminDargahs = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.collection(db, 'dargahs')).then(docs); }); };
+    im.adminAds = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.collection(db, 'ads')).then(docs); }); };
+    im.saveAd = function (a) {
+      return boot().then(function (x) {
+        var id = a.id, f = { slot: a.slot, title: a.title, text: a.text, cta: a.cta || '', link: a.link || '', sponsor: a.sponsor || '', active: !!a.active, startsOn: a.startsOn || '', endsOn: a.endsOn || '', updatedAt: x.fs.serverTimestamp() };
+        if (!id) { f.createdAt = x.fs.serverTimestamp(); return x.fs.addDoc(x.fs.collection(db, 'ads'), f).then(function (r) { return audit(x, 'ad-create', 'ads', r.id, f.slot + ' ' + (f.active ? 'on' : 'off')).then(function () { return r.id; }); }); }
+        return x.fs.updateDoc(x.fs.doc(db, 'ads', id), f).then(function () { return audit(x, 'ad-update', 'ads', id, f.slot + ' ' + (f.active ? 'on' : 'off')); }).then(function () { return id; });
+      });
+    };
+    im.deleteAd = function (id) { return boot().then(function (x) { return x.fs.deleteDoc(x.fs.doc(db, 'ads', id)).then(function () { return audit(x, 'ad-delete', 'ads', id, ''); }); }); };
+    im.getPlans = function () { return boot().then(function (x) { return x.fs.getDoc(x.fs.doc(db, 'settings', 'plans')).then(function (dd) { return dd.exists() ? dd.data() : null; }); }); };
+    im.savePlans = function (p) { return boot().then(function (x) { return x.fs.setDoc(x.fs.doc(db, 'settings', 'plans'), { plans: p.plans, currency: p.currency || '', note: p.note || '', updatedAt: x.fs.serverTimestamp() }).then(function () { return audit(x, 'plans-update', 'settings', 'plans', (p.plans || []).length + ' plans'); }); }); };
     im.adminAuditLog = function (max) { return boot().then(function (x) { return x.fs.getDocs(x.fs.query(x.fs.collection(db, 'auditLog'), x.fs.orderBy('at', 'desc'), x.fs.limit(max || 200))).then(function (q) { return q.docs.map(function (dd) { var o = Object.assign({ id: dd.id }, dd.data()); o.at = ms(o.at); return o; }); }); }); };
     im.adminUpdateDargah = function (id, f) { return boot().then(function (x) { return x.fs.updateDoc(x.fs.doc(db, 'dargahs', id), f).then(function () { return audit(x, 'dargah-update', 'dargahs', id, Object.keys(f).map(function (k) { return k + '=' + f[k]; }).join(' ')); }); }); };
     im.adminDeleteDargah = function (id) { return boot().then(function (x) { return x.fs.deleteDoc(x.fs.doc(db, 'dargahs', id)).then(function () { return audit(x, 'dargah-delete', 'dargahs', id, ''); }); }); };
@@ -220,7 +236,7 @@
   }
 
   var impl = api.mode === 'firebase' ? fbImpl() : api.mode === 'mock' ? mockImpl() : null;
-  ['myProfile', 'saveProfile', 'deleteProfile', 'signIn', 'signInGoogle', 'signUp', 'reset', 'signOut', 'isAdmin', 'myVendor', 'saveVendor', 'myProducts', 'saveProduct', 'deleteProduct', 'live', 'adminVendors', 'adminSetStatus', 'createOrders', 'getOrder', 'vendorOrders', 'setOrderStatus', 'createLead', 'createReport', 'adminLeads', 'adminReports', 'adminSetLead', 'adminSetReport', 'adminSetVerified', 'adminHideProduct', 'adminOrders', 'adminImport', 'adminDeleteVendor', 'adminDargahs', 'adminUpdateDargah', 'adminDeleteDargah', 'createClaim', 'myClaims', 'adminClaims', 'adminSetClaim', 'adminSetDargahOwner', 'adminAuditLog', 'adminTransferVendor', 'myDargahs', 'saveMyDargah', 'claimOffer', 'getRedemption', 'vendorRedemptions', 'redeemCode', 'adminRedemptions', 'idToken', 'myOffers', 'saveOffer', 'deleteOffer', 'adminOffers', 'adminSetOffer', 'adminSaveOffer'].forEach(function (k) {
+  ['myProfile', 'saveProfile', 'deleteProfile', 'signIn', 'signInGoogle', 'signUp', 'reset', 'signOut', 'isAdmin', 'myVendor', 'saveVendor', 'myProducts', 'saveProduct', 'deleteProduct', 'live', 'adminVendors', 'adminSetStatus', 'createOrders', 'getOrder', 'vendorOrders', 'setOrderStatus', 'createLead', 'createReport', 'adminLeads', 'adminReports', 'adminSetLead', 'adminSetReport', 'adminSetVerified', 'adminHideProduct', 'adminOrders', 'adminImport', 'adminDeleteVendor', 'adminDargahs', 'adminUpdateDargah', 'adminDeleteDargah', 'createClaim', 'myClaims', 'adminClaims', 'adminSetClaim', 'adminSetDargahOwner', 'adminAuditLog', 'adminAds', 'saveAd', 'deleteAd', 'getPlans', 'savePlans', 'adminTransferVendor', 'myDargahs', 'saveMyDargah', 'claimOffer', 'getRedemption', 'vendorRedemptions', 'redeemCode', 'adminRedemptions', 'idToken', 'myOffers', 'saveOffer', 'deleteOffer', 'adminOffers', 'adminSetOffer', 'adminSaveOffer'].forEach(function (k) {
     api[k] = function () { return impl && impl[k] ? impl[k].apply(null, arguments) : Promise.reject(new Error('Vendor accounts are not switched on yet.')); };
   });
   if (impl && impl.init) impl.init().catch(function () {});

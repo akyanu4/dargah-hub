@@ -145,3 +145,60 @@ test('the date stamped on a check is the India date, not the date where the admi
   for (const tz of ['America/Los_Angeles', 'Pacific/Auckland', 'UTC']) { process.env.TZ = tz; assert.equal(C.istToday(T), '2026-12-07', tz); }
   process.env.TZ = old;
 });
+
+/* Sponsored slots. Nothing is shown unless an admin switched it on and today is inside its dates. */
+const NOW = Date.parse('2026-12-07T12:00:00Z');   // 2026-12-07 in India
+test('an ad shows only when it is switched on', () => {
+  assert.equal(C.adRunning({ active: true }, NOW), true);
+  assert.equal(C.adRunning({ active: false }, NOW), false);
+  assert.equal(C.adRunning({}, NOW), false, 'missing means off');
+  assert.equal(C.adRunning({ active: 'true' }, NOW), false, 'only a real true counts');
+  assert.equal(C.adRunning(null, NOW), false);
+});
+test('an ad runs between its dates, inclusive at both ends', () => {
+  assert.equal(C.adRunning({ active: true, startsOn: '2026-12-07' }, NOW), true, 'first day counts');
+  assert.equal(C.adRunning({ active: true, endsOn: '2026-12-07' }, NOW), true, 'last day counts');
+  assert.equal(C.adRunning({ active: true, startsOn: '2026-12-08' }, NOW), false, 'not started');
+  assert.equal(C.adRunning({ active: true, endsOn: '2026-12-06' }, NOW), false, 'finished');
+  assert.equal(C.adRunning({ active: true, startsOn: '2026-12-01', endsOn: '2026-12-31' }, NOW), true);
+});
+test('an ad with a date that is not a date does not show', () => {
+  for (const bad of ['soon', '07-12-2026', '2026-12', '2026/12/07'])
+    assert.equal(C.adRunning({ active: true, startsOn: bad }, NOW), false, bad);
+});
+test('ad dates follow India, so a slot does not end a day early for a reader abroad', () => {
+  const lateIndia = Date.parse('2026-12-07T19:00:00Z');   // already the 8th in India
+  assert.equal(C.adRunning({ active: true, endsOn: '2026-12-07' }, lateIndia), false);
+  assert.equal(C.adRunning({ active: true, endsOn: '2026-12-07' }, Date.parse('2026-12-07T18:00:00Z')), true);
+});
+
+/* Listing plans. Half-built entries are dropped rather than shown to a vendor. */
+test('a plan needs a name and a real price', () => {
+  const out = C.cleanPlans({ plans: [
+    { name: 'Basic', price: 0 },
+    { name: 'x', price: 10 },
+    { name: 'No price' },
+    { name: 'Text price', price: '1200' },
+    { price: 500 },
+    { name: 'Negative', price: -5 }
+  ] });
+  assert.deepEqual(out.map((p) => p.name), ['Basic']);
+});
+test('a free plan is kept, not dropped as falsy', () => {
+  assert.equal(C.cleanPlans({ plans: [{ name: 'Free listing', price: 0 }] })[0].price, 0);
+});
+test('plan periods fall back to a year, and features are tidied', () => {
+  const p = C.cleanPlans({ plans: [{ name: 'Shop', price: 1200, period: 'fortnight', features: ['  A page  ', '', 7, 'Offers'] }] })[0];
+  assert.equal(p.period, 'year');
+  assert.deepEqual(p.features, ['A page', 'Offers']);
+});
+test('at most six plans and eight features are shown, and prices keep two decimals', () => {
+  const many = Array.from({ length: 10 }, (_, i) => ({ name: 'Plan ' + i, price: 1, features: Array(12).fill('f') }));
+  const out = C.cleanPlans({ plans: many });
+  assert.equal(out.length, 6);
+  assert.equal(out[0].features.length, 8);
+  assert.equal(C.cleanPlans({ plans: [{ name: 'Odd', price: 99.999 }] })[0].price, 100);
+});
+test('no plans at all is an empty list, never an error', () => {
+  for (const raw of [null, undefined, {}, { plans: null }, { plans: 'none' }]) assert.deepEqual(C.cleanPlans(raw), []);
+});

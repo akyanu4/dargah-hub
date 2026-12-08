@@ -238,12 +238,12 @@
 
   S.join = function () {
     return { title: 'Join', html: '<div class="hero"><h1>Join ' + esc(D().platform.name) + '</h1><p>Two ways in. We approve every listing by hand.</p></div>' +
-      '<h2>Sell as a vendor</h2><div class="box"><ul><li>Sell anything halal: products, food, clothing, books, gifts or services.</li><li>Buyers send you order requests. You confirm, deliver and collect payment yourself.</li><li>A yearly listing fee. Featured placement is optional and always marked Sponsored.</li></ul><a class="btn full" href="#/sell">Create your vendor account</a></div>' +
+      '<h2>Sell as a vendor</h2><div class="box"><ul><li>Sell anything halal: products, food, clothing, books, gifts or services.</li><li>Buyers send you order requests. You confirm, deliver and collect payment yourself.</li><li>Featured placement is optional and always marked Sponsored.</li></ul><a class="btn full" href="#/sell">Create your vendor account</a></div>' + '<div id="plansbox"></div>' +
       '<h2>List a dargah</h2><form class="box" id="jf" novalidate><b>Ask for a dargah page</b><p class="muted">A page with photos, events, videos, contact details and a map pin. The basic listing is free. We confirm with the dargah before publishing.</p>' +
       f('dn', 'Name of the dargah', 'maxlength="80" required') + f('dc', 'City', 'maxlength="60" required') + f('dy', 'Your name and role', 'maxlength="80" required', 'For example: Sajjada nasheen, caretaker, volunteer') + f('dp', 'Phone or WhatsApp', 'inputmode="tel" maxlength="30"') + f('de', 'Email', 'type="email" maxlength="120"') + ta('dm', 'A few lines about the dargah, its events and how to reach it', 1000) + HP +
       '<label class="rd"><input type="checkbox" id="dk"><span>I am authorised by the dargah to ask for this page.</span></label><button class="btn full" type="submit">Send request</button></form>' + wa() +
       '<p class="muted">Read the <a href="terms.html"><b>terms</b></a> first.</p>',
-      bind: function (view) { bindForm(view, 'jf', function (g) {
+      bind: function (view) { if (root.HubPlans) root.HubPlans.fillPlans(view, 'What a listing costs'); bindForm(view, 'jf', function (g) {
         if (g('dn').length < 2 || g('dc').length < 2 || g('dy').length < 2) return 'Please fill in the dargah name, city and your name and role.';
         var c = contactOk(g('dp'), g('de')); if (c) return c; if (!document.getElementById('dk').checked) return 'Please confirm you are authorised by the dargah.';
         return { kind: 'dargah', name: g('dy'), city: g('dc'), phone: g('dp'), email: g('de'), slot: g('dn').slice(0, 40), message: ('Dargah: ' + g('dn') + '\n' + g('dm')).slice(0, 1000) };
@@ -252,9 +252,9 @@
   S.advertise = function () {
     return { title: 'Advertise', html: '<div class="hero"><h1>Be seen by the community</h1><p>Every ad is labelled Sponsored and never shown on Qur\'an or prayer content.</p></div>' +
       '<h2>Where your ad can appear</h2><table><tr><th>Slot</th><th>Where</th></tr><tr><td>Home banner</td><td>Top of the home page</td></tr><tr><td>Shop banner</td><td>Top of the shop</td></tr><tr><td>Featured product</td><td>First in its category</td></tr><tr><td>Dargah sponsor line</td><td>An event or page, with the dargah\'s consent</td></tr></table>' +
-      '<form class="box" id="af" novalidate><b>Ask for the rate card</b>' + f('an', 'Business name', 'maxlength="80" required') + f('ac', 'City', 'maxlength="60"') + f('ay', 'Your name', 'maxlength="80" required') + f('ap', 'Phone or WhatsApp', 'inputmode="tel" maxlength="30"') + f('ae', 'Email', 'type="email" maxlength="120"') +
+      '<div id="plansbox"></div><form class="box" id="af" novalidate><b>Ask for the rate card</b>' + f('an', 'Business name', 'maxlength="80" required') + f('ac', 'City', 'maxlength="60"') + f('ay', 'Your name', 'maxlength="80" required') + f('ap', 'Phone or WhatsApp', 'inputmode="tel" maxlength="30"') + f('ae', 'Email', 'type="email" maxlength="120"') +
       '<label class="fld">Slot you are interested in<select id="as"><option>Home banner</option><option>Shop banner</option><option>Featured product</option><option>Dargah sponsor line</option><option>Not sure yet</option></select></label>' + ta('am', 'What would you like to promote?', 1000) + HP + '<button class="btn full" type="submit">Send</button></form>' + wa(),
-      bind: function (view) { bindForm(view, 'af', function (g) {
+      bind: function (view) { if (root.HubPlans) root.HubPlans.fillPlans(view, 'Sponsored slots'); bindForm(view, 'af', function (g) {
         if (g('an').length < 2 || g('ay').length < 2) return 'Please add your business name and your name.'; var c = contactOk(g('ap'), g('ae')); if (c) return c;
         return { kind: 'advertise', name: (g('ay') + ' / ' + g('an')).slice(0, 80), city: g('ac'), phone: g('ap'), email: g('ae'), slot: g('as'), message: g('am') };
       }, 'Thank you. We will send you the current rate card.'); } };

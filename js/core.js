@@ -354,6 +354,36 @@
   /* Today in India as "YYYY-MM-DD": the date to stamp on a check recorded now. */
   function istToday(nowMs) { var p = istParts(nowMs); return p.y + '-' + pad(p.m) + '-' + pad(p.d); }
 
+  /* ---------- sponsored slots ----------
+     An ad shows only while it is switched on and inside its own dates. Dates are India dates ("YYYY-MM-DD"), inclusive
+     at both ends, and either may be left out for "from now" or "until further notice". Ads are never invented by the
+     app: an admin enters each one, and nothing is shown unless it passes here. */
+  function adRunning(ad, nowMs) {
+    if (!ad || ad.active !== true) return false;
+    var today = istToday(nowMs);
+    var from = String(ad.startsOn || ''), to = String(ad.endsOn || '');
+    var dateOk = function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(v); };
+    if (from && !dateOk(from)) return false;
+    if (to && !dateOk(to)) return false;
+    if (from && today < from) return false;
+    if (to && today > to) return false;
+    return true;
+  }
+  /* The plans an admin has set, cleaned up for display. Anything malformed is dropped rather than shown half-built. */
+  function cleanPlans(raw) {
+    var list = raw && Array.isArray(raw.plans) ? raw.plans : [];
+    return list.filter(function (p) {
+      return p && typeof p.name === 'string' && p.name.trim().length > 1 && typeof p.price === 'number' && isFinite(p.price) && p.price >= 0;
+    }).map(function (p) {
+      return {
+        id: String(p.id || p.name).slice(0, 40), name: p.name.trim().slice(0, 60), price: Math.round(p.price * 100) / 100,
+        period: ['year', 'month', 'once'].indexOf(p.period) >= 0 ? p.period : 'year',
+        features: (Array.isArray(p.features) ? p.features : []).filter(function (f) { return typeof f === 'string' && f.trim(); }).map(function (f) { return f.trim().slice(0, 120); }).slice(0, 8),
+        note: typeof p.note === 'string' ? p.note.slice(0, 200) : ''
+      };
+    }).slice(0, 6);
+  }
+
   return {
     KAABA: KAABA, HALQA: HALQA, SERIES: SERIES,
     qiblaBearing: qiblaBearing, distanceKm: distanceKm, compassPoint: compassPoint,
@@ -361,7 +391,7 @@
     nextHalqa: nextHalqa, formatCountdown: formatCountdown, buildHalqaICS: buildHalqaICS,
     classifyUpload: classifyUpload, mergeFeed: mergeFeed, uploadsPlaylistId: uploadsPlaylistId,
     METHODS: METHODS, PRAYERS: PRAYERS, prayerTimes: prayerTimes, nextPrayer: nextPrayer, civilDate: civilDate, formatClock: formatClock,
-    checkOrderLines: checkOrderLines, verificationState: verificationState, istToday: istToday,
+    checkOrderLines: checkOrderLines, verificationState: verificationState, istToday: istToday, adRunning: adRunning, cleanPlans: cleanPlans,
     offerWeekKey: offerWeekKey, offerWeekStartMs: offerWeekStartMs, offerWeekEndMs: offerWeekEndMs, isOfferWeekCurrent: isOfferWeekCurrent, isThursdayKey: isThursdayKey
   };
 });

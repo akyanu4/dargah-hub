@@ -149,8 +149,12 @@
   function slug(t) { return String(t || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'other'; }
   var STATIC = null, liveAt = 0;
   function merge(live) {
-    if (!STATIC) STATIC = { d: D.dargahs.slice(), v: D.vendors.slice(), p: D.products.slice(), c: D.categories.map(function (c) { return { id: c.id, name: c.name }; }) };
-    D.offers = (live.offers || []).slice(); D.dargahs = STATIC.d.slice(); D.vendors = STATIC.v.slice(); D.products = STATIC.p.slice(); D.categories = STATIC.c.map(function (c) { return { id: c.id, name: c.name }; }); liveAt = Date.now();
+    if (!STATIC) STATIC = { d: D.dargahs.slice(), v: D.vendors.slice(), p: D.products.slice(), a: (D.ads || []).slice(), c: D.categories.map(function (c) { return { id: c.id, name: c.name }; }) };
+    D.offers = (live.offers || []).slice();
+    /* Ads an admin entered. Only the ones switched on and inside their dates are shown, and the sample file entries
+       stay out unless platform.showSamples is on (see the loader at the end of this file). */
+    D.ads = STATIC.a.concat((live.ads || []).filter(function (x) { return NoorCore.adRunning(x, Date.now()); }));
+    D.dargahs = STATIC.d.slice(); D.vendors = STATIC.v.slice(); D.products = STATIC.p.slice(); D.categories = STATIC.c.map(function (c) { return { id: c.id, name: c.name }; }); liveAt = Date.now();
     function paras(t) { return String(t || '').split(/\n{2,}|\s\|\|\s/).map(function (x) { return x.trim(); }).filter(Boolean); }
     (live.dargahs || []).forEach(function (g) {
       if (D.dargahs.some(function (x) { return x.id === g.id; })) return;
@@ -173,7 +177,7 @@
   }
   function nf() { return '<h2>Not found</h2><p><a href="#/">Go home</a></p>'; }
 
-  var TITLES = { home: 'Dargah Hub', dargahs: 'Dargahs', d: 'Dargah', shop: 'Shop', p: 'Product', v: 'Vendor', tools: 'Tools', more: 'More', join: 'Join', advertise: 'Advertise', cart: 'Cart' };
+  var TITLES = { adminplans: 'Plans and ads', home: 'Dargah Hub', dargahs: 'Dargahs', d: 'Dargah', shop: 'Shop', p: 'Product', v: 'Vendor', tools: 'Tools', more: 'More', join: 'Join', advertise: 'Advertise', cart: 'Cart' };
   var TAB = { sell: 'more', admin: 'more', home: 'home', dargahs: 'dargahs', d: 'dargahs', shop: 'shop', p: 'shop', v: 'shop', tools: 'tools', prayer: 'tools', qibla: 'tools', tasbeeh: 'tools', duas: 'tools', calendar: 'tools', iman: 'tools', more: 'more', join: 'more', advertise: 'more', cart: 'shop', offers: 'shop', mycodes: 'shop', myoffers: 'more', adminoffers: 'more', upcoming: 'dargahs', following: 'more', saved: 'shop', order: 'more', orders: 'more', report: 'more', contact: 'more', claim: 'more', mydargah: 'more' };
   var timer = null;
   document.addEventListener('input', function (e) {

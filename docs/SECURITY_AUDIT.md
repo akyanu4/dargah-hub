@@ -11,6 +11,17 @@ Method: read the rules, the four API functions, the headers and the client code 
 - Links rendered from data pass through `safeUrl()`; text through `esc()`.
 - No secrets in the repo files read. OneSignal App ID is public by design; the REST key is an environment variable.
 
+## Collections any visitor can read, and why
+Checked by a test that fails if the list grows without a note here.
+
+| Collection | Why it is public |
+|---|---|
+| `dargahs` | The directory is the point of the site. |
+| `redemptions` (one by its code) | A buyer with no account has to be able to look up their own code. The code is 8 random characters and reveals only its offer and status. |
+| `settings` | The moon-sighting shift and the published listing plans. |
+| `ads` | Sponsored slots are public marketing. Admin-only to write. |
+| `offers` (approved only) | Not unconditional: an unapproved offer is readable only by its vendor or an admin. |
+
 ## Risks
 See the table in PRODUCTION_AUDIT.md (items 1 to 11). Highest: keeper self-confirmation (1) and unevidenced claims (2), both fixed on the branch and waiting for the owner to publish rules.
 
