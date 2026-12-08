@@ -89,7 +89,7 @@
       if (ph) info += '<div class="irow"><span>Phone</span><div><a href="tel:' + esc(ph) + '">' + esc(d.phone) + '</a></div></div>';
       if (d.email) info += '<div class="irow"><span>Email</span><div><a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a></div></div>';
       if (a) info += '<div class="irow"><span>Website</span><div><a target="_blank" rel="noopener" href="' + esc(a) + '">' + esc(a.replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</a></div></div>';
-      var cover = photos[0] ? '<img class="cover" alt="' + esc(photos[0].caption) + '" src="' + esc(photos[0].src) + '">' : '';
+      var cover = photos[0] ? '<img class="cover" decoding="async" fetchpriority="high" alt="' + esc(photos[0].caption) + '" src="' + esc(photos[0].src) + '">' : '';
       return '<div class="hero dh">' + cover + '<div class="hb"><h1>' + esc(d.name) + '</h1><p>' + esc(d.city) + (d.tagline ? '. ' + esc(d.tagline) : '') + '</p><div>' + sampleTag(d) + verTag(d) + '</div></div></div>' +
         '<div class="acts">' + acts + '</div>' +
         (d.live ? (d.confirmed ? '<div class="box"><span class="tag v">Confirmed by the dargah</span>' + (d.updated ? '<div class="muted">Last verified ' + esc(d.updated) + '</div>' : '') + '</div>' : '<div class="box"><b>Listed from public sources</b><div class="muted">This page has not been confirmed by the dargah yet. Dates and details may be incomplete.' + (d.source ? ' Source: ' + esc(d.source) + '.' : '') + ' To correct or remove this page, use Report.</div><a class="btn ghost sm" style="margin-top:8px" href="#/claim/d/' + esc(d.id) + '">Is this your dargah? Claim it</a></div>') : '') +
@@ -204,7 +204,10 @@
     var home = r === 'home';
     document.getElementById('ttl').textContent = home ? D.platform.name : title; document.getElementById('back').hidden = home || ['dargahs', 'shop', 'tools', 'more'].indexOf(r) >= 0;
     document.getElementById('hj').textContent = T ? T.hijriText() : '';
-    var tab = TAB[r] || 'home'; [].forEach.call(document.querySelectorAll('.nav a'), function (a) { a.classList.toggle('on', a.getAttribute('data-n') === tab); });
+    var tab = TAB[r] || 'home'; [].forEach.call(document.querySelectorAll('.nav a'), function (a) { var on = a.getAttribute('data-n') === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    /* One short announcement per page, instead of a live region over the whole of main that read out every redraw. */
+    document.title = (home ? '' : title + ' · ') + D.platform.name;
+    var ann = document.getElementById('ann'); if (ann) ann.textContent = home ? D.platform.name : title;
     if (bind) bind(view, route);
     if (r === 'prayer' || r === 'home') timer = setInterval(function () { if (r === 'home') { var c = view.querySelector('.nextcard'); if (c) c.outerHTML = nextCard(); } else route(); }, 60000);
   }

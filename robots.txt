@@ -1,0 +1,6 @@
+# Dargah Hub
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://dargah-hub.vercel.app/sitemap.xml

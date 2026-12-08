@@ -67,7 +67,7 @@
         (self.orders.length ? self.orders.map(function (o) { return orderRow(o, self.products); }).join('') : '<div class="box muted">No orders yet. Share your page so buyers can find you. New orders appear here, and buyers can also message you on WhatsApp.</div>');
     } else {
       var items = self.products.map(function (p) {
-        return '<div class="mi"><div class="mt">' + (p.img ? '<img alt="" src="' + esc(p.img) + '">' : '<span>No photo</span>') + '</div><div class="mb"><b>' + esc(p.name) + '</b><div class="muted">' + esc(p.cat) + ' · ' + esc(p.price) + (p.hidden ? ' · hidden' : '') + (p.soldOut ? ' · sold out' : '') + '</div><div class="mr"><button class="btn ghost sm" data-a="edit" data-id="' + esc(p.id) + '" type="button">Edit</button><button class="btn ghost sm" data-a="sold" data-id="' + esc(p.id) + '" type="button">' + (p.soldOut ? 'Back in stock' : 'Sold out') + '</button><button class="btn ghost sm" data-a="del" data-id="' + esc(p.id) + '" type="button">Delete</button></div></div></div>';
+        return '<div class="mi"><div class="mt">' + (p.img ? '<img alt="" loading="lazy" decoding="async" src="' + esc(p.img) + '">' : '<span>No photo</span>') + '</div><div class="mb"><b>' + esc(p.name) + '</b><div class="muted">' + esc(p.cat) + ' · ' + esc(p.price) + (p.hidden ? ' · hidden' : '') + (p.soldOut ? ' · sold out' : '') + '</div><div class="mr"><button class="btn ghost sm" data-a="edit" data-id="' + esc(p.id) + '" type="button">Edit</button><button class="btn ghost sm" data-a="sold" data-id="' + esc(p.id) + '" type="button">' + (p.soldOut ? 'Back in stock' : 'Sold out') + '</button><button class="btn ghost sm" data-a="del" data-id="' + esc(p.id) + '" type="button">Delete</button></div></div></div>';
       }).join('');
       body = '<h2>' + (v.type === 'shop' ? 'Featured items (optional)' : 'Your items') + '</h2>' + (v.type === 'shop' ? '<p class="muted">Your shop link is on your page already. Add a few items here if you want them to appear in the Hub shop.</p>' : '') +
         (self.edit && self.edit !== 'profile' ? productForm(self.edit === 'new' ? null : self.products.filter(function (p) { return p.id === self.edit; })[0]) : '<button class="btn full" data-a="new" type="button">Add an item</button>') + (items || '<div class="box muted">No items yet.</div>');
@@ -132,7 +132,7 @@
   }
   Portal.prototype.imgView = function () {
     var box = document.getElementById('ph'); if (!box) return; var self = this;
-    box.innerHTML = self.imgs.map(function (d, i) { return '<span class="pvw"><img class="pv" alt="" src="' + d + '"><button type="button" data-a="rmimg" data-i="' + i + '" aria-label="Remove photo">×</button></span>'; }).join('');
+    box.innerHTML = self.imgs.map(function (d, i) { return '<span class="pvw"><img class="pv" alt="Photo you just added" loading="eager" decoding="async" src="' + d + '"><button type="button" data-a="rmimg" data-i="' + i + '" aria-label="Remove photo">×</button></span>'; }).join('');
   };
   Portal.prototype.changed = function (e) {
     var self = this; if (e.target.id !== 'pi' || !e.target.files[0]) return;
