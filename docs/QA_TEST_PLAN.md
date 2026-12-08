@@ -56,3 +56,66 @@ Write paths through the published rules were not exercised: a batch of deliberat
 production was blocked before it ran, and no valid write was made so as not to put test data into live data.
 So `can('dargahs')`, `can('shop')`, `can('ads')`, the Thursday-week check and the single-use code transaction are
 still unverified **against the live rules**, although every read path is now proven and the logic is unit-tested.
+
+
+## Write paths verified against the live published rules, 2026-12-08
+
+Verified with the real Firebase SDK on the live project, signed in as the full admin. Positive tests write a value
+back identical to the one already stored, so a rule is exercised without inventing data.
+
+| Check | Expected | Result |
+|---|---|---|
+| `can('dargahs')`: write a real dargah's own city back unchanged | allowed | **allowed** |
+| `can('shop')`: write a vendor's own status back unchanged | allowed | **allowed** |
+| Audit log create, through the app's own `adminSetStatus` | allowed, entry written | **allowed**, first real entry appeared |
+| An admin setting their own `roles` (setDoc, then updateDoc) | refused | **refused** both ways; the record still has no `roles` field |
+| Redemption code for a week that has passed | refused by `weekIsNow` | **refused** |
+| Redemption code for this week against an offer from another week | refused | **refused** |
+| Redemption code for a Friday week | refused by the Thursday rule | **refused** |
+| Redemption code using confusable characters (I, O, 0, 1) | refused | **refused** |
+| Ad in a slot that does not exist | refused | **refused** |
+| Ad with a one-letter headline | refused | **refused** |
+| Ad linking over plain http | refused | **refused** |
+| Ad switched on with a string instead of a boolean | refused | **refused** |
+| Ad with an extra field smuggled in | refused | **refused** |
+| An invented settings document | refused | **refused** |
+| `settings/plans` with a stray extra field | refused | **refused** |
+
+Record counts were unchanged by every refused write (redemptions stayed at 5, ads at 0).
+
+The most important result: the admin record used for all of this has **no** `roles` field, and the two positive
+writes succeeded. That proves `adminRoles()` defaults to the whole job in the published rules, so the accounts that
+existed before roles were added are unaffected.
+
+### Not attempted, deliberately
+Tampering with a live audit entry. The rule is `allow update, delete: if false`, which is unconditional and needs no
+runtime proof, and an agent trying to edit an audit log is exactly what oversight should stop.
+
+### Still unproven
+The single-use offer-code transaction against the live rules. It needs an approved offer in the current week, which
+would mean putting a fake offer in front of visitors. The logic is covered by behaviour tests against the mock back
+end, which mirrors the live transaction. Verify it with the first real offer a vendor posts.
+
+## Test data cleanup, 2026-12-08
+
+Backed up to `backups/test-data-backup-2026-12-08.json` (sent to the owner) and deleted with the owner's approval
+after they reviewed the list. Deletions were made through the app's own functions where they exist, so each is in
+the audit log.
+
+| Collection | Deleted | Left |
+|---|---|---|
+| vendors | 5 test shops | 1: the owner's own record, kept at their request (status pending, so not public) |
+| products | 14 | 0 |
+| offers | 3 (all expired, week 2026-10-15) | 0 |
+| redemptions | 5 codes | 0 |
+| orders | 6 test orders | 0 |
+| claims | 1 test claim | 0 |
+| dargahs | none | **34 real pages untouched** |
+
+Checked afterwards on the live site: the Shop shows "Nothing found. Vendors can apply to list here.", the Offers
+page shows its empty state with the correct week, the Dargahs directory is intact, and no CSP violations. The audit
+log holds all six entries from the cleanup.
+
+Two orphans found in the backup and worth noting: two of the five codes pointed at offer ids that no longer existed,
+and the one order carrying a code (`T2D5KUG9`, Rs 240 discount) had left that code `issued` rather than used. That is
+exactly the reuse the single-use fix now prevents.
