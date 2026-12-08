@@ -2,7 +2,7 @@
 
 A = implemented in code. B = tested and verified. C = configured by the owner. D = awaiting approval.
 
-Last updated 2026-12-07. `npm test` runs 83 tests; all pass. **No Firestore rule has ever been executed**: the rules
+Last updated 2026-12-07. `npm test` runs 99 tests; all pass. **No Firestore rule has ever been executed**: the rules
 tests read the rules text, so everything marked "static only" below is unproven behaviour until the Firebase
 emulator can be run (it cannot be installed in this environment).
 
@@ -34,6 +34,8 @@ emulator can be run (it cannot be installed in this environment).
 | Listing plans set by the admin | yes | yes, in mock mode: added a plan, saw it on Join | no | merge | |
 | Sponsored slots set by the admin | yes | yes, in mock mode: added an ad, saw it labelled Sponsored on Home | no | merge | No ad exists in production |
 | Platform WhatsApp number | yes | no, the button appears only on order pages | owner supplied | merge | |
+| Team roles: dargahs, shop, offers, ads, all | yes | yes, all three roles checked in a browser; rules **not run** | owner sets `roles` on each admin record | merge + publish rules | An admin record with no `roles` keeps the whole job, so nothing has to be migrated. See `ADMIN_ROLES.md` |
+| Separate "Upload dargahs" screen for the dargahs role | yes | yes: a vendor file is refused, a preview is shown, an existing page updates in place, a keeper's page is left alone, and the upload is logged | n/a | merge | Cannot delete a page and cannot reach another job |
 
 ## Designed, deliberately not built
 | Item | Notes |

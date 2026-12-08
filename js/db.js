@@ -24,7 +24,9 @@
     im.saveProfile = function (d) { s.users = s.users || {}; s.users[s.user.uid] = d; save(); return Promise.resolve(); };
     im.deleteProfile = function () { if (s.users && s.user) delete s.users[s.user.uid]; save(); return Promise.resolve(); };
     im.signOut = function () { s.user = null; api.user = null; save(); emit(); return Promise.resolve(); };
-    im.isAdmin = function () { return Promise.resolve(!!(s.user && s.user.email === 'admin@demo.test')); };
+    im.isAdmin = function () { return Promise.resolve(!!(s.user && /^admin(\+[a-z]+)?@demo\.test$/.test(s.user.email || ''))); };
+    /* admin+dargahs@demo.test stands in for a team member who only uploads dargah pages. */
+    im.adminRoles = function () { return im.isAdmin().then(function (ok) { if (!ok) return []; var m = /^admin\+([a-z]+)@demo\.test$/.exec((s.user || {}).email || ''); return m ? [m[1]] : ['all']; }); };
     im.myVendor = function () { return Promise.resolve(s.user && s.vendors[s.user.uid] || null); };
     im.saveVendor = function (d) { var u = s.user, old = s.vendors[u.uid]; s.vendors[u.uid] = Object.assign({}, old || {}, d, { id: u.uid, status: old ? old.status : 'pending' }); save(); return Promise.resolve(); };
     im.myProducts = function () { return Promise.resolve(Object.keys(s.products).map(function (k) { return s.products[k]; }).filter(function (p) { return p.vendorId === s.user.uid; })); };
@@ -74,7 +76,7 @@
     im.adminSetVerified = function (uid, v) { s.vendors[uid].verified = !!v; mlog('vendor-verified', 'vendors', uid, v ? 'yes' : 'no'); save(); return Promise.resolve(); };
     im.adminHideProduct = function (id) { if (s.products[id]) s.products[id].hidden = true; mlog('product-hidden', 'products', id, 'yes'); save(); return Promise.resolve(); };
     im.adminOrders = function () { return Promise.resolve(list(s.orders)); };
-    im.adminImport = function (pack) { var skipped = []; (pack.dargahs || []).forEach(function (g) { if (s.dargahs[g.id] && s.dargahs[g.id].ownerUid) { skipped.push(g.id); return; } s.dargahs[g.id] = Object.assign({}, g.data, { id: g.id }); }); pack.vendors.forEach(function (v) { s.vendors[v.id] = Object.assign({}, v.data, { id: v.id }); }); pack.products.forEach(function (p) { s.products[p.id] = Object.assign({}, p.data, { id: p.id }); }); save(); return Promise.resolve({ skipped: skipped }); };
+    im.adminImport = function (pack) { var skipped = []; (pack.dargahs || []).forEach(function (g) { if (s.dargahs[g.id] && s.dargahs[g.id].ownerUid) { skipped.push(g.id); return; } s.dargahs[g.id] = Object.assign({}, g.data, { id: g.id }); }); pack.vendors.forEach(function (v) { s.vendors[v.id] = Object.assign({}, v.data, { id: v.id }); }); pack.products.forEach(function (p) { s.products[p.id] = Object.assign({}, p.data, { id: p.id }); }); save(); mlog('import', (pack.dargahs || []).length && !(pack.vendors || []).length ? 'dargahs' : 'mixed', [(pack.vendors || []).length ? (pack.vendors || []).length + ' vendors' : '', (pack.products || []).length ? (pack.products || []).length + ' items' : '', (pack.dargahs || []).length ? (pack.dargahs || []).length + ' dargahs' : ''].filter(Boolean).join(', ') || 'nothing', skipped.length ? skipped.length + ' left alone' : ''); save(); return Promise.resolve({ skipped: skipped }); };
     im.adminDeleteVendor = function (id) { Object.keys(s.products).forEach(function (k) { if (s.products[k].vendorId === id) delete s.products[k]; }); delete s.vendors[id]; mlog('vendor-delete', 'vendors', id, ''); save(); return Promise.resolve(); };
     im.adminDargahs = function () { return Promise.resolve(list(s.dargahs)); };
     im.adminUpdateDargah = function (id, f) { Object.assign(s.dargahs[id], f); mlog('dargah-update', 'dargahs', id, Object.keys(f).map(function (k) { return k + '=' + f[k]; }).join(' ')); save(); return Promise.resolve(); };
@@ -114,7 +116,20 @@
     im.myProfile = function () { return boot().then(function (x) { if (!auth.currentUser) return null; return x.fs.getDoc(x.fs.doc(db, 'users', auth.currentUser.uid)).then(function (d) { return d.exists() ? d.data() : null; }); }); };
     im.saveProfile = function (d) { return boot().then(function (x) { return x.fs.setDoc(x.fs.doc(db, 'users', auth.currentUser.uid), Object.assign({}, d, { updatedAt: x.fs.serverTimestamp() })); }); };
     im.deleteProfile = function () { return boot().then(function (x) { return x.fs.deleteDoc(x.fs.doc(db, 'users', auth.currentUser.uid)); }); };
-    im.isAdmin = function () { return boot().then(function (x) { if (!auth.currentUser) return false; return x.fs.getDoc(x.fs.doc(db, 'admins', auth.currentUser.uid)).then(function (d) { return d.exists(); }).catch(function () { return false; }); }); };
+    im.isAdmin = function () { return im.adminRoles().then(function (r) { return r.length > 0; }); };
+    /* What this team member may do. admins/<uid> can carry a roles list, for example ['dargahs'] for someone who only
+       uploads dargah pages; no list means the whole job, so admins created before roles existed are unaffected.
+       The same list is enforced in firestore.rules: hiding a tab is for clarity, the rules are the control. */
+    im.adminRoles = function () {
+      return boot().then(function (x) {
+        if (!auth.currentUser) return [];
+        return x.fs.getDoc(x.fs.doc(db, 'admins', auth.currentUser.uid)).then(function (d) {
+          if (!d.exists()) return [];
+          var r = (d.data() || {}).roles;
+          return Array.isArray(r) && r.length ? r : ['all'];
+        }).catch(function () { return []; });
+      });
+    };
     im.myVendor = function () { return boot().then(function (x) { return x.fs.getDoc(x.fs.doc(db, 'vendors', auth.currentUser.uid)).then(function (d) { return d.exists() ? Object.assign({ id: d.id }, d.data()) : null; }); }); };
     im.saveVendor = function (d) { return boot().then(function (x) { var ref = x.fs.doc(db, 'vendors', auth.currentUser.uid); return x.fs.getDoc(ref).then(function (old) { var data = strip(Object.assign({}, d, { updatedAt: x.fs.serverTimestamp() })); data.status = old.exists() ? old.data().status : 'pending'; if (old.exists() && old.data().verified !== undefined) data.verified = old.data().verified; return x.fs.setDoc(ref, data); }); }); };
     im.myProducts = function () { return boot().then(function (x) { return x.fs.getDocs(x.fs.query(x.fs.collection(db, 'products'), x.fs.where('vendorId', '==', auth.currentUser.uid))).then(function (q) { return q.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); }); }); };
@@ -186,7 +201,11 @@
         for (var i = 0; i < ops.length; i += 400) (function (part) {
           chain = chain.then(function () { var b = x.fs.writeBatch(db); part.forEach(function (o) { b.set(x.fs.doc(db, o[0], o[1]), Object.assign({}, o[2], { updatedAt: x.fs.serverTimestamp() })); }); return b.commit(); });
         })(ops.slice(i, i + 400));
-        return chain.then(function () { return { skipped: skipped }; });
+        return chain.then(function () {
+          /* An import changes many records at once, so it is logged as one entry with the counts. */
+          var n = [(pack.vendors || []).length ? (pack.vendors || []).length + ' vendors' : '', (pack.products || []).length ? (pack.products || []).length + ' items' : '', (pack.dargahs || []).length ? (pack.dargahs || []).length + ' dargahs' : ''].filter(Boolean).join(', ');
+          return audit(x, 'import', (pack.dargahs || []).length && !(pack.vendors || []).length ? 'dargahs' : 'mixed', n || 'nothing', skipped.length ? skipped.length + ' left alone' : '').then(function () { return { skipped: skipped }; });
+        });
         });
       });
     };
@@ -236,7 +255,7 @@
   }
 
   var impl = api.mode === 'firebase' ? fbImpl() : api.mode === 'mock' ? mockImpl() : null;
-  ['myProfile', 'saveProfile', 'deleteProfile', 'signIn', 'signInGoogle', 'signUp', 'reset', 'signOut', 'isAdmin', 'myVendor', 'saveVendor', 'myProducts', 'saveProduct', 'deleteProduct', 'live', 'adminVendors', 'adminSetStatus', 'createOrders', 'getOrder', 'vendorOrders', 'setOrderStatus', 'createLead', 'createReport', 'adminLeads', 'adminReports', 'adminSetLead', 'adminSetReport', 'adminSetVerified', 'adminHideProduct', 'adminOrders', 'adminImport', 'adminDeleteVendor', 'adminDargahs', 'adminUpdateDargah', 'adminDeleteDargah', 'createClaim', 'myClaims', 'adminClaims', 'adminSetClaim', 'adminSetDargahOwner', 'adminAuditLog', 'adminAds', 'saveAd', 'deleteAd', 'getPlans', 'savePlans', 'adminTransferVendor', 'myDargahs', 'saveMyDargah', 'claimOffer', 'getRedemption', 'vendorRedemptions', 'redeemCode', 'adminRedemptions', 'idToken', 'myOffers', 'saveOffer', 'deleteOffer', 'adminOffers', 'adminSetOffer', 'adminSaveOffer'].forEach(function (k) {
+  ['myProfile', 'saveProfile', 'deleteProfile', 'signIn', 'signInGoogle', 'signUp', 'reset', 'signOut', 'isAdmin', 'adminRoles', 'myVendor', 'saveVendor', 'myProducts', 'saveProduct', 'deleteProduct', 'live', 'adminVendors', 'adminSetStatus', 'createOrders', 'getOrder', 'vendorOrders', 'setOrderStatus', 'createLead', 'createReport', 'adminLeads', 'adminReports', 'adminSetLead', 'adminSetReport', 'adminSetVerified', 'adminHideProduct', 'adminOrders', 'adminImport', 'adminDeleteVendor', 'adminDargahs', 'adminUpdateDargah', 'adminDeleteDargah', 'createClaim', 'myClaims', 'adminClaims', 'adminSetClaim', 'adminSetDargahOwner', 'adminAuditLog', 'adminAds', 'saveAd', 'deleteAd', 'getPlans', 'savePlans', 'adminTransferVendor', 'myDargahs', 'saveMyDargah', 'claimOffer', 'getRedemption', 'vendorRedemptions', 'redeemCode', 'adminRedemptions', 'idToken', 'myOffers', 'saveOffer', 'deleteOffer', 'adminOffers', 'adminSetOffer', 'adminSaveOffer'].forEach(function (k) {
     api[k] = function () { return impl && impl[k] ? impl[k].apply(null, arguments) : Promise.reject(new Error('Vendor accounts are not switched on yet.')); };
   });
   if (impl && impl.init) impl.init().catch(function () {});

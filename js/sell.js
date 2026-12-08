@@ -25,6 +25,53 @@
     });
   }
 
+  function slug(t, n) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, n || 40) || 'x'; }
+  /* ---------- CSV import ----------
+     Shared by the admin screen's Import tab and the dargah upload screen (js/upload.js), so both read exactly the
+     same columns and apply exactly the same checks. */
+  function buildDargahPack(rows, head) {
+    var errs = [], list = [], seen = {};
+    rows.slice(1).forEach(function (r, k) {
+      var n = k + 2, g = function (key) { var i = head.indexOf(key); return i < 0 ? '' : String(r[i] == null ? '' : r[i]).trim(); }, bad = [];
+      var name = g('dargah_name'), city = g('city'), tag = g('tagline'), about = g('about').replace(/\s*\|\|\s*/g, '\n\n'), addr = g('address'), wa = digits(g('whatsapp')), web = g('website'), map = g('map_url'), la = g('latitude'), lo = g('longitude');
+      if (name.length < 2 || name.length > 80) bad.push('dargah_name must be 2 to 80 characters');
+      if (city.length > 60) bad.push('city is too long (max 60)'); if (tag.length > 120) bad.push('tagline is too long (max 120)'); if (about.length > 3000) bad.push('about is too long (max 3000)'); if (addr.length > 200) bad.push('address is too long (max 200)');
+      if (g('phone').length > 30) bad.push('phone is too long'); if (wa && (wa.length < 8 || wa.length > 15)) bad.push('whatsapp must be 8 to 15 digits with country code'); if (g('email').length > 120) bad.push('email is too long');
+      if (web && !/^https:\/\/[^\s]+$/i.test(web)) bad.push('website must start with https://'); if (map && !/^https:\/\/[^\s]+$/i.test(map)) bad.push('map_url must start with https://'); if (web.length > 300 || map.length > 500) bad.push('a link is too long');
+      var lat, lon; if (la || lo) { lat = parseFloat(la); lon = parseFloat(lo); if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) bad.push('latitude and longitude must both be valid numbers'); }
+      var timings = g('timings').split(/\n|;/).map(function (l) { l = l.trim(); var i = l.indexOf(':'); return i > 0 ? { label: l.slice(0, i).trim().slice(0, 40), time: l.slice(i + 1).trim().slice(0, 80) } : null; }).filter(function (x) { return x && x.time; });
+      var events = g('events').split(/\n|;/).map(function (l) { l = l.trim(); var i = l.indexOf('|'); return i > 0 ? { title: l.slice(0, i).trim().slice(0, 80), when: l.slice(i + 1).trim().slice(0, 80) } : (l ? { title: l.slice(0, 80), when: '' } : null); }).filter(Boolean);
+      var videos = []; g('videos').split(/\n|;/).forEach(function (l) { l = l.trim(); if (!l) return; var i = l.indexOf('|'), idv = ytId(i > 0 ? l.slice(0, i) : l), title = i > 0 ? l.slice(i + 1).trim() : 'Video'; if (idv) videos.push({ id: idv, title: title.slice(0, 80) }); else bad.push('video "' + l.slice(0, 30) + '" is not a YouTube link or id'); });
+      if (timings.length > 10) bad.push('at most 10 timings'); if (events.length > 12) bad.push('at most 12 events'); if (videos.length > 5) bad.push('at most 5 videos');
+      var gallery = []; for (var p = 1; p <= 6; p++) { var u = g('photo' + p + '_url'); if (!u) continue; if (!/^https:\/\/[^\s]+$/i.test(u)) bad.push('photo' + p + '_url must start with https://'); else gallery.push({ src: u, caption: g('photo' + p + '_caption').slice(0, 120) }); }
+      var id = 'imp-' + slug(name + ' ' + city, 50);
+      if (seen[id]) bad.push('this dargah appears twice in the file');
+      if (bad.length) { errs.push('Row ' + n + ': ' + bad.join('; ')); return; }
+      seen[id] = 1;
+      var yes = function (x) { return /^(y|yes|true|1)$/i.test(x); };
+      var data = { name: name, city: city, tagline: tag, about: about, address: addr, phone: g('phone'), whatsapp: wa, email: g('email'), website: web, map: map, timings: timings, events: events, gallery: gallery, videos: videos, source: g('source').slice(0, 200), confirmed: yes(g('confirmed')), verified: yes(g('verified')), lastVerified: g('last_verified').slice(0, 20), hidden: false };
+      if (lat !== undefined) { data.lat = lat; data.lon = lon; }
+      list.push({ id: id, data: data });
+    });
+    return { kind: 'd', errs: errs, dargahs: list, vendors: [], products: [] };
+  }
+  function csvParse(t) {
+    t = String(t).replace(/^﻿/, ''); var rows = [], row = [], cur = '', q = false, i, c;
+    var delim = (t.split('\n')[0].split(';').length > t.split('\n')[0].split(',').length) ? ';' : ',';
+    for (i = 0; i < t.length; i++) {
+      c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true;
+      else if (c === delim || c === '\t') { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(function (x) { return x.trim() !== ''; })) rows.push(row); row = []; }
+      else cur += c;
+    }
+    row.push(cur); if (row.some(function (x) { return x.trim() !== ''; })) rows.push(row); return rows;
+  }
+  var DARGAH_TPL = 'dargah_name,city,tagline,about,address,phone,whatsapp,email,website,map_url,latitude,longitude,timings,events,videos,photo1_url,photo1_caption,source,confirmed,verified,last_verified\r\nSample Dargah Sharif,Hyderabad,A place of peace in the old city,"First paragraph about the dargah. || Second paragraph about its history.",Near the main road Hyderabad,919876543210,919876543210,,,https://maps.app.goo.gl/example,17.3850,78.4867,"Daily: 5 am to 9 pm; Friday: 5 am to 10 pm","Urs Mubarak | 5 to 7 Rajab; Monthly Gyarvi | 11th of each Islamic month",,,,Told by the dargah committee,no,no,2026-10-18\r\n';
+  var ALIAS = { dargah: 'dargah_name', map: 'map_url', map_link: 'map_url', lat: 'latitude', lng: 'longitude', lon: 'longitude', vendor: 'vendor_name', shop: 'vendor_name', shop_name: 'vendor_name', business: 'vendor_name', whatsapp_number: 'whatsapp', mobile: 'phone', email_address: 'email', item: 'item_name', product: 'item_name', product_name: 'item_name', name: 'item_name', cat: 'category', desc: 'description', image: 'image_url', photo: 'image_url', photo_url: 'image_url', soldout: 'sold_out' };
+  root.HubImport = { csvParse: csvParse, buildDargahPack: buildDargahPack, DARGAH_TPL: DARGAH_TPL, ALIAS: ALIAS };
+
   S.sell = function () {
     return { title: 'Sell here', html: '<div id="sv"><div class="box muted">Loading…</div></div>', bind: function (view) { var sv = view.querySelector('#sv'); new Portal(sv).start(); } };
   };
@@ -184,7 +231,28 @@
       var box = view.querySelector('#ad'), tab = 'vendors', cache = {};
       if (DB.mode === 'off') { box.innerHTML = '<div class="box">Accounts are not switched on.</div>'; return; }
       function when(ms) { try { return ms ? new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; } catch (e) { return ''; } }
-      function tabs(c) { return '<div class="who2"><span></span><span class="mr"><a class="btn sm" href="#/adminoffers">Weekly offers and alerts</a><a class="btn ghost sm" href="#/adminplans">Plans and ads</a></span></div><div class="tabs"><button type="button" data-t="vendors" class="' + (tab === 'vendors' ? 'on' : '') + '">Vendors' + (c.pend ? ' <span class="cnt">' + c.pend + '</span>' : '') + '</button><button type="button" data-t="orders" class="' + (tab === 'orders' ? 'on' : '') + '">Orders' + (c.ords ? ' <span class="cnt">' + c.ords + '</span>' : '') + '</button><button type="button" data-t="dargahs" class="' + (tab === 'dargahs' ? 'on' : '') + '">Dargahs</button><button type="button" data-t="claims" class="' + (tab === 'claims' ? 'on' : '') + '">Claims' + (c.cls ? ' <span class="cnt">' + c.cls + '</span>' : '') + '</button><button type="button" data-t="leads" class="' + (tab === 'leads' ? 'on' : '') + '">Requests' + (c.leads ? ' <span class="cnt">' + c.leads + '</span>' : '') + '</button><button type="button" data-t="reports" class="' + (tab === 'reports' ? 'on' : '') + '">Reports' + (c.reps ? ' <span class="cnt">' + c.reps + '</span>' : '') + '</button><button type="button" data-t="log" class="' + (tab === 'log' ? 'on' : '') + '">Log</button><button type="button" data-t="import" class="' + (tab === 'import' ? 'on' : '') + '">Import</button></div>'; }
+      /* Which jobs this team member has. Hiding a tab is only for clarity; firestore.rules is what actually stops a
+         write, so a member who reaches a hidden tab by typing a URL still cannot change anything they may not. */
+      var MY = ['all'];
+      function may(role) { return MY.indexOf('all') >= 0 || MY.indexOf(role) >= 0; }
+      var TABS = [
+        ['vendors', 'Vendors', 'shop', 'pend'], ['orders', 'Orders', 'shop', 'ords'],
+        ['dargahs', 'Dargahs', 'dargahs', null], ['claims', 'Claims', 'all', 'cls'],
+        ['leads', 'Requests', 'shop', 'leads'], ['reports', 'Reports', 'shop', 'reps'],
+        ['log', 'Log', null, null], ['import', 'Import', 'shop', null]
+      ];
+      function visibleTabs() { return TABS.filter(function (t) { return !t[2] || may(t[2]); }); }
+      function tabs(c) {
+        var links = (may('offers') ? '<a class="btn sm" href="#/adminoffers">Weekly offers and alerts</a>' : '') +
+          (may('ads') ? '<a class="btn ghost sm" href="#/adminplans">Plans and ads</a>' : '') +
+          (may('dargahs') ? '<a class="btn ghost sm" href="#/adminupload">Upload dargahs</a>' : '');
+        return '<div class="who2"><span></span><span class="mr">' + links + '</span></div><div class="tabs">' +
+          visibleTabs().map(function (t) {
+            var n = t[3] && c[t[3]] ? ' <span class="cnt">' + c[t[3]] + '</span>' : '';
+            return '<button type="button" data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + n + '</button>';
+          }).join('') + '</div>';
+      }
+
       function vendorsHtml(vs) {
         var order = { pending: 0, approved: 1, rejected: 2 }; vs.sort(function (a, b) { return (order[a.status] || 0) - (order[b.status] || 0); });
         return vs.map(function (v) { return '<div class="box"><b>' + esc(v.name) + '</b> <span class="tag">' + esc(v.status) + '</span>' + (v.verified ? '<span class="tag v">Verified</span>' : '') + '<div class="muted">' + esc(v.city) + ' · ' + (v.type === 'shop' ? 'has a shop' : 'sells here') + '</div><div class="muted">' + esc(v.about) + '</div>' + (v.shopUrl ? '<div><a href="' + esc(v.shopUrl) + '" target="_blank" rel="noopener">' + esc(v.shopUrl) + '</a></div>' : '') + '<div class="muted">WhatsApp ' + esc(v.whatsapp) + ' ' + esc(v.phone || '') + ' ' + esc(v.contactEmail || '') + '</div><div class="mr"><button class="btn sm" data-s="approved" data-id="' + esc(v.id) + '" type="button">Approve</button><button class="btn ghost sm" data-s="rejected" data-id="' + esc(v.id) + '" type="button">Reject</button><button class="btn ghost sm" data-s="pending" data-id="' + esc(v.id) + '" type="button">Pause</button>' + (String(v.id).indexOf('imp-') === 0 ? '<button class="btn ghost sm" data-dv="' + esc(v.id) + '" type="button">Delete vendor and items</button>' : '') + '<button class="btn ghost sm" data-vf="' + (v.verified ? '0' : '1') + '" data-id="' + esc(v.id) + '" type="button">' + (v.verified ? 'Remove badge' : 'Give Verified badge') + '</button></div></div>'; }).join('') || '<div class="box muted">No vendors yet.</div>';
@@ -230,7 +298,7 @@
         }).join('') || '<div class="box muted">No dargah pages yet. Use the Import tab.</div>');
       }
       /* Admin actions, newest first. The collection is append-only: nobody, admin included, can edit or remove an entry. */
-      var ACT = { 'ad-create': 'Ad added', 'ad-update': 'Ad changed', 'ad-delete': 'Ad deleted', 'plans-update': 'Plans changed', 'vendor-status': 'Vendor status', 'vendor-verified': 'Vendor verified badge', 'lead-status': 'Request handled', 'report-status': 'Report handled', 'product-hidden': 'Item hidden', 'vendor-delete': 'Vendor deleted', 'offer-status': 'Offer status', 'claim-status': 'Claim decision', 'dargah-owner': 'Dargah keeper set', 'dargah-update': 'Dargah changed', 'dargah-delete': 'Dargah deleted' };
+      var ACT = { 'import': 'Uploaded from a file', 'ad-create': 'Ad added', 'ad-update': 'Ad changed', 'ad-delete': 'Ad deleted', 'plans-update': 'Plans changed', 'vendor-status': 'Vendor status', 'vendor-verified': 'Vendor verified badge', 'lead-status': 'Request handled', 'report-status': 'Report handled', 'product-hidden': 'Item hidden', 'vendor-delete': 'Vendor deleted', 'offer-status': 'Offer status', 'claim-status': 'Claim decision', 'dargah-owner': 'Dargah keeper set', 'dargah-update': 'Dargah changed', 'dargah-delete': 'Dargah deleted' };
       function logHtml(rows) {
         if (!rows) return '<div class="box muted">Loading the log…</div>';
         if (rows.err) return '<div class="box muted">Could not read the log. If this is the first time, it appears once an approval or change has been recorded.</div>';
@@ -250,54 +318,12 @@
         }).join('') || '<div class="box muted">No claims yet.</div>');
       }
       function ytId(v) { v = String(v || '').trim(); if (/^[A-Za-z0-9_-]{11}$/.test(v)) return v; var m = /(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/.exec(v); return m ? m[1] : ''; }
-      function buildDargahPack(rows, head) {
-        var errs = [], list = [], seen = {};
-        rows.slice(1).forEach(function (r, k) {
-          var n = k + 2, g = function (key) { var i = head.indexOf(key); return i < 0 ? '' : String(r[i] == null ? '' : r[i]).trim(); }, bad = [];
-          var name = g('dargah_name'), city = g('city'), tag = g('tagline'), about = g('about').replace(/\s*\|\|\s*/g, '\n\n'), addr = g('address'), wa = digits(g('whatsapp')), web = g('website'), map = g('map_url'), la = g('latitude'), lo = g('longitude');
-          if (name.length < 2 || name.length > 80) bad.push('dargah_name must be 2 to 80 characters');
-          if (city.length > 60) bad.push('city is too long (max 60)'); if (tag.length > 120) bad.push('tagline is too long (max 120)'); if (about.length > 3000) bad.push('about is too long (max 3000)'); if (addr.length > 200) bad.push('address is too long (max 200)');
-          if (g('phone').length > 30) bad.push('phone is too long'); if (wa && (wa.length < 8 || wa.length > 15)) bad.push('whatsapp must be 8 to 15 digits with country code'); if (g('email').length > 120) bad.push('email is too long');
-          if (web && !/^https:\/\/[^\s]+$/i.test(web)) bad.push('website must start with https://'); if (map && !/^https:\/\/[^\s]+$/i.test(map)) bad.push('map_url must start with https://'); if (web.length > 300 || map.length > 500) bad.push('a link is too long');
-          var lat, lon; if (la || lo) { lat = parseFloat(la); lon = parseFloat(lo); if (!(lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180)) bad.push('latitude and longitude must both be valid numbers'); }
-          var timings = g('timings').split(/\n|;/).map(function (l) { l = l.trim(); var i = l.indexOf(':'); return i > 0 ? { label: l.slice(0, i).trim().slice(0, 40), time: l.slice(i + 1).trim().slice(0, 80) } : null; }).filter(function (x) { return x && x.time; });
-          var events = g('events').split(/\n|;/).map(function (l) { l = l.trim(); var i = l.indexOf('|'); return i > 0 ? { title: l.slice(0, i).trim().slice(0, 80), when: l.slice(i + 1).trim().slice(0, 80) } : (l ? { title: l.slice(0, 80), when: '' } : null); }).filter(Boolean);
-          var videos = []; g('videos').split(/\n|;/).forEach(function (l) { l = l.trim(); if (!l) return; var i = l.indexOf('|'), idv = ytId(i > 0 ? l.slice(0, i) : l), title = i > 0 ? l.slice(i + 1).trim() : 'Video'; if (idv) videos.push({ id: idv, title: title.slice(0, 80) }); else bad.push('video "' + l.slice(0, 30) + '" is not a YouTube link or id'); });
-          if (timings.length > 10) bad.push('at most 10 timings'); if (events.length > 12) bad.push('at most 12 events'); if (videos.length > 5) bad.push('at most 5 videos');
-          var gallery = []; for (var p = 1; p <= 6; p++) { var u = g('photo' + p + '_url'); if (!u) continue; if (!/^https:\/\/[^\s]+$/i.test(u)) bad.push('photo' + p + '_url must start with https://'); else gallery.push({ src: u, caption: g('photo' + p + '_caption').slice(0, 120) }); }
-          var id = 'imp-' + slug(name + ' ' + city, 50);
-          if (seen[id]) bad.push('this dargah appears twice in the file');
-          if (bad.length) { errs.push('Row ' + n + ': ' + bad.join('; ')); return; }
-          seen[id] = 1;
-          var yes = function (x) { return /^(y|yes|true|1)$/i.test(x); };
-          var data = { name: name, city: city, tagline: tag, about: about, address: addr, phone: g('phone'), whatsapp: wa, email: g('email'), website: web, map: map, timings: timings, events: events, gallery: gallery, videos: videos, source: g('source').slice(0, 200), confirmed: yes(g('confirmed')), verified: yes(g('verified')), lastVerified: g('last_verified').slice(0, 20), hidden: false };
-          if (lat !== undefined) { data.lat = lat; data.lon = lon; }
-          list.push({ id: id, data: data });
-        });
-        return { kind: 'd', errs: errs, dargahs: list, vendors: [], products: [] };
-      }
       function dpreviewHtml(pk) {
         var h = '<div class="box"><div class="okl">' + pk.dargahs.length + ' dargah' + (pk.dargahs.length === 1 ? '' : 's') + ' ready to import.</div>' +
           (pk.errs.length ? '<div><b>' + pk.errs.length + ' row' + (pk.errs.length === 1 ? '' : 's') + ' skipped. Fix them in the file and upload again:</b></div><ul class="errl">' + pk.errs.slice(0, 30).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '');
         if (pk.dargahs.length) h += '<table class="pv2"><tr><th>Dargah</th><th>City</th><th>Photos</th></tr>' + pk.dargahs.slice(0, 8).map(function (g) { return '<tr><td>' + esc(g.data.name) + '</td><td>' + esc(g.data.city) + '</td><td>' + g.data.gallery.length + '</td></tr>'; }).join('') + '</table>' + (pk.dargahs.length > 8 ? '<div class="muted">and ' + (pk.dargahs.length - 8) + ' more</div>' : '') + '<p class="muted">Pages a keeper has already claimed are skipped, so their edits are never overwritten. The tick boxes above apply to vendor files only.</p><button class="btn full" type="button" data-imp="1">Import ' + pk.dargahs.length + ' dargah' + (pk.dargahs.length === 1 ? '' : 's') + '</button>';
         return h + '</div>';
       }
-      function csvParse(t) {
-        t = String(t).replace(/^﻿/, ''); var rows = [], row = [], cur = '', q = false, i, c;
-        var delim = (t.split('\n')[0].split(';').length > t.split('\n')[0].split(',').length) ? ';' : ',';
-        for (i = 0; i < t.length; i++) {
-          c = t[i];
-          if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-          else if (c === '"') q = true;
-          else if (c === delim || c === '\t') { row.push(cur); cur = ''; }
-          else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(function (x) { return x.trim() !== ''; })) rows.push(row); row = []; }
-          else cur += c;
-        }
-        row.push(cur); if (row.some(function (x) { return x.trim() !== ''; })) rows.push(row); return rows;
-      }
-      function slug(t, n) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, n || 40) || 'x'; }
-      var DARGAH_TPL = 'dargah_name,city,tagline,about,address,phone,whatsapp,email,website,map_url,latitude,longitude,timings,events,videos,photo1_url,photo1_caption,source,confirmed,verified,last_verified\r\nSample Dargah Sharif,Hyderabad,A place of peace in the old city,"First paragraph about the dargah. || Second paragraph about its history.",Near the main road Hyderabad,919876543210,919876543210,,,https://maps.app.goo.gl/example,17.3850,78.4867,"Daily: 5 am to 9 pm; Friday: 5 am to 10 pm","Urs Mubarak | 5 to 7 Rajab; Monthly Gyarvi | 11th of each Islamic month",,,,Told by the dargah committee,no,no,2026-10-18\r\n';
-      var ALIAS = { dargah: 'dargah_name', map: 'map_url', map_link: 'map_url', lat: 'latitude', lng: 'longitude', lon: 'longitude', vendor: 'vendor_name', shop: 'vendor_name', shop_name: 'vendor_name', business: 'vendor_name', whatsapp_number: 'whatsapp', mobile: 'phone', email_address: 'email', item: 'item_name', product: 'item_name', product_name: 'item_name', name: 'item_name', cat: 'category', desc: 'description', image: 'image_url', photo: 'image_url', photo_url: 'image_url', soldout: 'sold_out' };
       function buildPack(text) {
         var rows = csvParse(text), errs = [], vendors = {}, vorder = [], prods = {}, porder = [];
         if (rows.length < 2) return { errs: ['The file has no data rows.'], vendors: [], products: [] };
@@ -342,9 +368,14 @@
         box.innerHTML = '<h1>Admin</h1>' + tabs(c) + (tab === 'vendors' ? vendorsHtml(cache.vs) : tab === 'leads' ? leadsHtml(cache.ls) : tab === 'reports' ? reportsHtml(cache.rs) : tab === 'orders' ? ordersHtml(cache.os) : tab === 'dargahs' ? dargahsHtml(cache.gs) : tab === 'claims' ? claimsHtml(cache.cl) : tab === 'log' ? logHtml(cache.lg) : importHtml());
       }
       function load() {
-        DB.isAdmin().then(function (ok) {
-          if (!ok) { box.innerHTML = '<div class="box">This page is for the Dargah Hub team. <a href="#/sell"><b>Sign in</b></a> with the admin account.</div>'; return; }
-          return Promise.all([DB.adminVendors(), DB.adminLeads(), DB.adminReports(), DB.adminOrders(), DB.adminDargahs().catch(function () { return []; }), DB.adminClaims().catch(function () { return []; }), DB.adminAuditLog(200).catch(function () { var e = []; e.err = 1; return e; })]).then(function (r) { cache.vs = r[0]; cache.ls = r[1]; cache.rs = r[2]; cache.os = r[3]; cache.gs = r[4]; cache.cl = r[5]; cache.lg = r[6]; paint(); });
+        DB.adminRoles().then(function (roles) {
+          if (!roles.length) { box.innerHTML = '<div class="box">This page is for the Dargah Hub team. <a href="#/sell"><b>Sign in</b></a> with the admin account.</div>'; return; }
+          MY = roles;
+          var vis = visibleTabs().map(function (t) { return t[0]; });
+          if (vis.indexOf(tab) < 0) tab = vis[0] || 'log';
+          var none = function () { return []; };
+          return Promise.all([may('shop') ? DB.adminVendors().catch(none) : none(), may('shop') ? DB.adminLeads().catch(none) : none(),
+            (may('shop') || may('dargahs')) ? DB.adminReports().catch(none) : none(), may('shop') ? DB.adminOrders().catch(none) : none(), may('dargahs') ? DB.adminDargahs().catch(none) : none(), may('all') ? DB.adminClaims().catch(none) : none(), DB.adminAuditLog(200).catch(function () { var e = []; e.err = 1; return e; })]).then(function (r) { cache.vs = r[0]; cache.ls = r[1]; cache.rs = r[2]; cache.os = r[3]; cache.gs = r[4]; cache.cl = r[5]; cache.lg = r[6]; paint(); });
         }).catch(function (e) { box.innerHTML = '<div class="box">Could not load. ' + esc(e.message) + '</div>'; });
       }
       function done(p) { return p.then(function () { if (root.HubApp) root.HubApp.stale(); }).then(load).catch(function (er) { alert(er.message); }); }

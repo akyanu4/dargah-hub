@@ -3,7 +3,15 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Anonymous sign-ins (used by the Noor app in the same project) are never accepted for accounts here.
     function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    /* Any member of the Hub team: they have a document in admins. Enough to open the admin area and read it. */
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    /* What this member is allowed to do. admins/<uid> may carry a roles list, for example ['dargahs'] for someone who
+       only uploads dargah pages. A document with no roles list means the whole job, so admins created before roles
+       existed keep working exactly as before. Known roles: dargahs, shop, offers, ads, and all. */
+    function adminRoles() { return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('roles', ['all']); }
+    function can(role) { return isAdmin() && adminRoles().hasAny(['all', role]); }
+    /* The whole job: deleting records, and deciding who controls a dargah page. */
+    function isFullAdmin() { return can('all'); }
     function approvedVendor(uid) { return exists(/databases/$(database)/documents/vendors/$(uid)) && get(/databases/$(database)/documents/vendors/$(uid)).data.status == 'approved'; }
 
     function okVendor(d) {
@@ -144,17 +152,17 @@ service cloud.firestore {
     }
 
     match /vendors/{uid} {
-      allow read: if resource.data.status == 'approved' || (signedIn() && request.auth.uid == uid) || isAdmin();
-      allow create: if (signedIn() && request.auth.uid == uid && request.resource.data.status == 'pending' && !('verified' in request.resource.data) && okVendor(request.resource.data)) || isAdmin();
-      allow update: if (signedIn() && request.auth.uid == uid && request.resource.data.status == resource.data.status && request.resource.data.get('verified', false) == resource.data.get('verified', false) && okVendor(request.resource.data)) || isAdmin();
-      allow delete: if isAdmin();
+      allow read: if resource.data.status == 'approved' || (signedIn() && request.auth.uid == uid) || can('shop');
+      allow create: if (signedIn() && request.auth.uid == uid && request.resource.data.status == 'pending' && !('verified' in request.resource.data) && okVendor(request.resource.data)) || can('shop');
+      allow update: if (signedIn() && request.auth.uid == uid && request.resource.data.status == resource.data.status && request.resource.data.get('verified', false) == resource.data.get('verified', false) && okVendor(request.resource.data)) || can('shop');
+      allow delete: if isFullAdmin();
     }
 
     match /products/{id} {
       allow read: if true;
-      allow create: if (signedIn() && request.resource.data.vendorId == request.auth.uid && approvedVendor(request.auth.uid) && okProduct(request.resource.data)) || isAdmin();
-      allow update: if (signedIn() && resource.data.vendorId == request.auth.uid && request.resource.data.vendorId == request.auth.uid && approvedVendor(request.auth.uid) && okProduct(request.resource.data)) || isAdmin();
-      allow delete: if (signedIn() && resource.data.vendorId == request.auth.uid) || isAdmin();
+      allow create: if (signedIn() && request.resource.data.vendorId == request.auth.uid && approvedVendor(request.auth.uid) && okProduct(request.resource.data)) || can('shop');
+      allow update: if (signedIn() && resource.data.vendorId == request.auth.uid && request.resource.data.vendorId == request.auth.uid && approvedVendor(request.auth.uid) && okProduct(request.resource.data)) || can('shop');
+      allow delete: if (signedIn() && resource.data.vendorId == request.auth.uid) || can('shop');
     }
 
     // Order requests. Buyers do not sign in. An order is read by its long random id (the buyer keeps the link);
@@ -163,28 +171,33 @@ service cloud.firestore {
       allow get: if true;
       allow list: if signedIn() && (resource.data.vendorId == request.auth.uid || isAdmin());
       allow create: if okOrder(request.resource.data) && approvedVendor(request.resource.data.vendorId);
-      allow update: if signedIn() && (resource.data.vendorId == request.auth.uid || isAdmin())
+      allow update: if signedIn() && (resource.data.vendorId == request.auth.uid || can('shop'))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','vendorNote','updatedAt'])
         && request.resource.data.status in ['new','confirmed','shipped','delivered','cancelled']
         && request.resource.data.get('vendorNote', '') is string && request.resource.data.get('vendorNote', '').size() <= 300;
-      allow delete: if isAdmin();
+      allow delete: if isFullAdmin();
     }
 
     // Requests from the public forms (list a dargah, advertise, contact) and reports. Anyone may send; only admins read.
     match /leads/{id} {
       allow create: if okLead(request.resource.data);
-      allow read, update, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow update: if can('shop');
+      allow delete: if isFullAdmin();
     }
     match /reports/{id} {
       allow create: if okReport(request.resource.data);
-      allow read, update, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow update: if can('shop') || can('dargahs');
+      allow delete: if isFullAdmin();
     }
 
     // Dargah pages. Admins import and manage them. After a claim is approved the keeper (ownerUid) may edit the descriptive fields only.
     match /dargahs/{id} {
       allow read: if resource.data.hidden == false || isAdmin() || (signedIn() && resource.data.get('ownerUid', '') == request.auth.uid);
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (signedIn() && resource.data.get('ownerUid', '') == request.auth.uid
+      allow create: if can('dargahs');
+      allow delete: if isFullAdmin();
+      allow update: if can('dargahs') || (signedIn() && resource.data.get('ownerUid', '') == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tagline','about','address','phone','whatsapp','email','website','map','lat','lon','timings','events','confirmed','lastVerified','updatedAt'])
         && okOwnerEdit(request.resource.data));
     }
@@ -204,12 +217,12 @@ service cloud.firestore {
     // Moon sighting: one document, settings/hijri, with a whole number of days (-2 to 2). Everyone can read it; only an admin can change it.
     match /settings/{id} {
       allow read: if true;
-      allow write: if isAdmin() && (
-           (id == 'hijri'
+      allow write: if (
+           (isFullAdmin() && id == 'hijri'
              && request.resource.data.keys().hasOnly(['offset', 'updatedAt', 'auto'])
              && request.resource.data.auto is bool
              && request.resource.data.offset is int && request.resource.data.offset >= -2 && request.resource.data.offset <= 2)
-        || (id == 'plans'
+        || (can('ads') && id == 'plans'
              && request.resource.data.keys().hasOnly(['plans', 'currency', 'note', 'updatedAt'])
              && request.resource.data.plans is list && request.resource.data.plans.size() <= 6
              && request.resource.data.get('currency', '').size() <= 4
@@ -220,20 +233,20 @@ service cloud.firestore {
 
     // Weekly offers (Thursday to Thursday). A vendor posts an offer, an admin approves it, then it is public.
     match /offers/{id} {
-      allow read: if resource.data.status == 'approved' || (signedIn() && resource.data.vendorId == request.auth.uid) || isAdmin();
+      allow read: if resource.data.status == 'approved' || (signedIn() && resource.data.vendorId == request.auth.uid) || can('offers');
       allow create: if (signedIn() && request.resource.data.vendorId == request.auth.uid && approvedVendor(request.auth.uid)
-        && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time && okOffer(request.resource.data)) || isAdmin();
+        && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time && okOffer(request.resource.data)) || can('offers');
       allow update: if (signedIn() && resource.data.vendorId == request.auth.uid && resource.data.status == 'pending'
         && request.resource.data.vendorId == request.auth.uid && request.resource.data.status == 'pending'
-        && request.resource.data.createdAt == resource.data.createdAt && okOffer(request.resource.data)) || isAdmin();
-      allow delete: if (signedIn() && resource.data.vendorId == request.auth.uid) || isAdmin();
+        && request.resource.data.createdAt == resource.data.createdAt && okOffer(request.resource.data)) || can('offers');
+      allow delete: if (signedIn() && resource.data.vendorId == request.auth.uid) || can('offers');
     }
 
     // Offer codes. A customer gets a one-time code for an approved offer (no account needed). The code is the document id, so a code
     // cannot be created twice. Anyone holding the code can look it up; only the offer's vendor (or an admin) can list them or mark one used.
     match /redemptions/{code} {
       allow get: if true;
-      allow list: if signedIn() && (resource.data.vendorId == request.auth.uid || isAdmin());
+      allow list: if signedIn() && (resource.data.vendorId == request.auth.uid || can('offers'));
       allow create: if code.matches('^[A-HJ-KM-NP-Z2-9]{8}$') && okRedemption(request.resource.data);
       // A buyer (no account) attaches the code to one online order. Done inside a transaction with the order create, so the
       // same code cannot be attached to two orders. Only the vendor or an admin then spends it.
@@ -241,9 +254,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','orderId'])
           && request.resource.data.status == 'attached'
           && request.resource.data.orderId is string && request.resource.data.orderId.size() > 0 && request.resource.data.orderId.size() <= 40)
-        || (signedIn() && (resource.data.vendorId == request.auth.uid || isAdmin()) && resource.data.status in ['issued','attached']
+        || (signedIn() && (resource.data.vendorId == request.auth.uid || can('offers')) && resource.data.status in ['issued','attached']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','redeemedAt']) && request.resource.data.status == 'redeemed');
-      allow delete: if isAdmin();
+      allow delete: if isFullAdmin();
     }
 
     /* Sponsored slots. An admin enters every ad by hand; the app never creates one. Anyone may read them, because they
@@ -263,8 +276,8 @@ service cloud.firestore {
     }
     match /ads/{id} {
       allow read: if true;
-      allow create, update: if isAdmin() && okAd(request.resource.data);
-      allow delete: if isAdmin();
+      allow create, update: if can('ads') && okAd(request.resource.data);
+      allow delete: if can('ads');
     }
 
     // Admin audit log: append-only record of approvals and owner changes. Only admins can add entries; nobody can edit or delete them.
@@ -282,7 +295,7 @@ service cloud.firestore {
       // One claim per person per page: the document id is fixed, so a second claim is an update, which only admins can do.
       allow create: if signedIn() && okClaim(request.resource.data) && id == request.auth.uid + '__' + request.resource.data.targetType + '__' + request.resource.data.targetId;
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow update, delete: if isAdmin();
+      allow update, delete: if isFullAdmin();
     }
   }
 }

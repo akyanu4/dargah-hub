@@ -177,7 +177,7 @@
   }
   function nf() { return '<h2>Not found</h2><p><a href="#/">Go home</a></p>'; }
 
-  var TITLES = { adminplans: 'Plans and ads', home: 'Dargah Hub', dargahs: 'Dargahs', d: 'Dargah', shop: 'Shop', p: 'Product', v: 'Vendor', tools: 'Tools', more: 'More', join: 'Join', advertise: 'Advertise', cart: 'Cart' };
+  var TITLES = { adminupload: 'Upload dargahs', adminplans: 'Plans and ads', home: 'Dargah Hub', dargahs: 'Dargahs', d: 'Dargah', shop: 'Shop', p: 'Product', v: 'Vendor', tools: 'Tools', more: 'More', join: 'Join', advertise: 'Advertise', cart: 'Cart' };
   var TAB = { sell: 'more', admin: 'more', home: 'home', dargahs: 'dargahs', d: 'dargahs', shop: 'shop', p: 'shop', v: 'shop', tools: 'tools', prayer: 'tools', qibla: 'tools', tasbeeh: 'tools', duas: 'tools', calendar: 'tools', iman: 'tools', more: 'more', join: 'more', advertise: 'more', cart: 'shop', offers: 'shop', mycodes: 'shop', myoffers: 'more', adminoffers: 'more', upcoming: 'dargahs', following: 'more', saved: 'shop', order: 'more', orders: 'more', report: 'more', contact: 'more', claim: 'more', mydargah: 'more' };
   var timer = null;
   document.addEventListener('input', function (e) {
