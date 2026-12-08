@@ -115,3 +115,12 @@ test('the admin screen hides tabs a member may not use, and loads only what they
   assert.match(sell, /may\('all'\) \? DB\.adminClaims\(\)/);
   assert.match(sell, /if \(vis\.indexOf\(tab\) < 0\) tab = vis\[0\]/, 'a member must land on a tab they can actually use');
 });
+
+test('only the whole job sees a Delete button on a dargah page', () => {
+  const sell = read('js/sell.js');
+  const line = sell.split('\n').filter((l) => l.includes('data-gdel') && l.includes('btn'))[0];
+  assert.ok(line, 'no dargah delete button found');
+  assert.match(line, /may\('all'\) \?/, 'the Delete button must be behind the whole job');
+  /* The buttons a dargahs-only member may use must not be hidden by the same check. */
+  for (const marker of ['data-gchk', 'data-gx']) assert.ok(line.includes(marker), marker + ' should still be offered');
+});
