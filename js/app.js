@@ -60,15 +60,33 @@
   var R = {
     home: function () {
       return nextCard() + '<div class="trow">' + TOOLS.slice(0, 6).map(toolTile).join('') + '</div>' + ads('home') + (window.HubOffers ? HubOffers.homeBlock() : '') + (window.HubEngage ? HubEngage.homeBlock() : '') +
-        '<div class="sech"><h2>Dargahs</h2><a href="#/dargahs">See all</a></div><div class="dgl">' + D.dargahs.slice(0, 3).map(dcard).join('') + '</div>' +
-        '<div class="sech"><h2>In the shop</h2><a href="#/shop">See all</a></div><div class="hscroll">' + D.products.map(function (p, i) { return card(p, i); }).join('') + '</div>' +
-        '<h2>Join in</h2><div class="who"><a class="tile" href="#/join"><b>Keep a dargah?</b><span>Get a page for your events, photos and videos. Free to start.</span><u>List your dargah</u></a><a class="tile" href="#/sell"><b>Sell something?</b><span>List your shop here, or create one with your items and photos.</span><u>Sell on the hub</u></a></div>';
+        '<div class="sech"><h2>' + TR('Dargahs', 'Dargahein') + '</h2><a href="#/dargahs">' + TR('See all', 'Sab dekhein') + '</a></div><div class="dgl">' + D.dargahs.slice(0, 3).map(dcard).join('') + '</div>' +
+        '<div class="sech"><h2>' + TR('In the shop', 'Dukan mein') + '</h2><a href="#/shop">' + TR('See all', 'Sab dekhein') + '</a></div><div class="hscroll">' + D.products.map(function (p, i) { return card(p, i); }).join('') + '</div>' +
+        '<h2>' + TR('Join in', 'Shamil hon') + '</h2><div class="who"><a class="tile" href="#/join"><b>' + TR('Keep a dargah?', 'Dargah ke zimmedar hain?') + '</b><span>' + TR('Get a page for your events, photos and videos. Free to start.', 'Apne urs, mehfil, photos aur videos ke liye ek page banwaiye. Shuru karna muft hai.') + '</span><u>' + TR('List your dargah', 'Apni dargah darj karein') + '</u></a><a class="tile" href="#/sell"><b>' + TR('Sell something?', 'Kuch bechna hai?') + '</b><span>' + TR('List your shop here, or create one with your items and photos.', 'Apni dukan yahan darj karein, ya apne saman aur photos ke saath nayi banayein.') + '</span><u>' + TR('Sell on the hub', 'Hub par bechein') + '</u></a></div>';
     },
-    dargahs: function () { return '<div class="dgl">' + D.dargahs.map(dcard).join('') + '</div><p class="muted">Are you a keeper? <a href="#/join"><b>List your dargah</b></a>.</p>'; },
+    dargahs: function () { return '<div class="dgl">' + D.dargahs.map(dcard).join('') + '</div><p class="muted">' + TR('Are you a keeper?', 'Aap dargah ke zimmedar hain?') + ' <a href="#/join"><b>' + TR('List your dargah', 'Apni dargah darj karein') + '</b></a>.</p>'; },
     tools: function () { return '<div class="tgrid">' + TOOLS.map(toolTile).join('') + '</div>'; },
     more: function () {
-      return '<div class="list"><a href="#/account"><span id="acct">Sign in or create account</span><i>›</i></a><a href="#/offers"><span>Weekly offers</span><i>›</i></a><a href="#/mycodes"><span>My saved deals</span><i>›</i></a><a href="#/upcoming"><span>Upcoming Urs and events</span><i>›</i></a><a href="#/following"><span>Following</span><i>›</i></a><a href="#/saved"><span>Saved items</span><i>›</i></a><a href="#/cart"><span>My cart</span><i>›</i></a><a href="#/orders"><span>My orders</span><i>›</i></a><a href="#/sell"><span>Sell on Dargah Hub</span><i>›</i></a><a href="#/join"><span>List your dargah</span><i>›</i></a><a href="#/mydargah"><span>Keeper: edit my dargah page</span><i>›</i></a><a href="#/advertise"><span>Advertise</span><i>›</i></a><a href="#/contact"><span>Contact and complaints</span><i>›</i></a><a href="terms.html"><span>Terms</span><i>›</i></a><a href="privacy.html"><span>Privacy</span><i>›</i></a></div>' +
-        '<div class="box"><b>Appearance</b><div class="muted">Auto follows your phone. Your choice is remembered on this device.</div><div class="seg" id="modeseg">' + [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(function (m) { return '<button type="button" data-mode="' + m[0] + '" class="' + (curMode() === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div></div>' + (D.platform.note ? '<div class="box muted">' + esc(D.platform.note) + '</div>' : '') + '<p class="muted center">' + esc(D.platform.name) + ' ' + esc(D.platform.tagline || '') + '</p>';
+      var ML = [
+        ['#/account', 'Sign in or create account', 'Sign in karein ya account banayein', ' id="acct"'],
+        ['#/offers', 'Weekly offers', 'Haftawar offers', ''],
+        ['#/mycodes', 'My saved deals', 'Mere mehfooz deals', ''],
+        ['#/upcoming', 'Upcoming Urs and events', 'Aane wale urs aur mehfil', ''],
+        ['#/following', 'Following', 'Jinhein follow kiya', ''],
+        ['#/saved', 'Saved items', 'Mehfooz saman', ''],
+        ['#/cart', 'My cart', 'Mera cart', ''],
+        ['#/orders', 'My orders', 'Mere orders', ''],
+        ['#/sell', 'Sell on Dargah Hub', 'Dargah Hub par bechein', ''],
+        ['#/join', 'List your dargah', 'Apni dargah darj karein', ''],
+        ['#/mydargah', 'Keeper: edit my dargah page', 'Zimmedar: meri dargah ka page badlein', ''],
+        ['#/advertise', 'Advertise', 'Ishtihar dein', ''],
+        ['#/contact', 'Contact and complaints', 'Raabta aur shikayat', ''],
+        ['terms.html', 'Terms', 'Sharaait', ''],
+        ['privacy.html', 'Privacy', 'Privacy', '']
+      ];
+      return '<div class="lswbar"><span>' + TR('Language', 'Zabaan') + '</span>' + (window.HubLang ? HubLang.switchHtml() : '') + '</div>' +
+        '<div class="list">' + ML.map(function (m) { return '<a href="' + m[0] + '"><span' + m[3] + '>' + TR(m[1], m[2]) + '</span><i>›</i></a>'; }).join('') + '</div>' +
+        '<div class="box"><b>' + TR('Appearance', 'Shakl o surat') + '</b><div class="muted">' + TR('Auto follows your phone. Your choice is remembered on this device.', 'Auto aapke phone ke mutabiq chalta hai. Aapka intikhab isi phone mein mehfooz rehta hai.') + '</div><div class="seg" id="modeseg">' + [['auto', TR('Auto', 'Auto')], ['light', TR('Light', 'Roshan')], ['dark', TR('Dark', 'Tareek')]].map(function (m) { return '<button type="button" data-mode="' + m[0] + '" class="' + (curMode() === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div></div>' + (D.platform.note ? '<div class="box muted">' + esc(D.platform.note) + '</div>' : '') + '<p class="muted center">' + esc(D.platform.name) + ' ' + esc(D.platform.tagline || '') + '</p>';
     },
     dargah: function (id) {
       var d = D.dargahs.filter(function (x) { return x.id === id; })[0]; if (!d) return nf();
@@ -78,37 +96,37 @@
       var acts = '';
       if (ph) acts += '<a class="act" href="tel:' + esc(ph) + '"><i>📞</i>Call</a>';
       if (wa) acts += '<a class="act" target="_blank" rel="noopener" href="https://wa.me/' + esc(wa) + '"><i>💬</i>WhatsApp</a>';
-      if (hasGeo) acts += '<a class="act" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + d.lat + ',' + d.lon + '"><i>🧭</i>Directions</a>';
+      if (hasGeo) acts += '<a class="act" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + d.lat + ',' + d.lon + '"><i>🧭</i>' + TR('Directions', 'Raasta') + '</a>';
       else if (m) acts += '<a class="act" target="_blank" rel="noopener" href="' + esc(m) + '"><i>🧭</i>Map</a>';
-      else if (d.address || d.name) acts += '<a class="act" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((d.name || '') + ', ' + (d.address || d.city || '')) + '"><i>🧭</i>Find on map</a>';
+      else if (d.address || d.name) acts += '<a class="act" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((d.name || '') + ', ' + (d.address || d.city || '')) + '"><i>🧭</i>' + TR('Find on map', 'Naqshe par dekhein') + '</a>';
       if (window.HubEngage) acts += HubEngage.followBtn('d', d.id);
-      acts += '<button class="act" type="button" id="shr" data-t="' + esc(d.name) + '" data-x="' + esc(window.HubEngage ? HubEngage.dargahShare(d) : d.name) + '"><i>↗</i>Share</button>';
+      acts += '<button class="act" type="button" id="shr" data-t="' + esc(d.name) + '" data-x="' + esc(window.HubEngage ? HubEngage.dargahShare(d) : d.name) + '"><i>↗</i>' + TR('Share', 'Share karein') + '</button>';
       var info = '';
-      if (d.address) info += '<div class="irow"><span>Address</span><div>' + esc(d.address) + '</div></div>';
+      if (d.address) info += '<div class="irow"><span>' + TR('Address', 'Pata') + '</span><div>' + esc(d.address) + '</div></div>';
       (d.timings || []).forEach(function (t) { info += '<div class="irow"><span>' + esc(t.label) + '</span><div>' + esc(t.time) + '</div></div>'; });
-      if (ph) info += '<div class="irow"><span>Phone</span><div><a href="tel:' + esc(ph) + '">' + esc(d.phone) + '</a></div></div>';
-      if (d.email) info += '<div class="irow"><span>Email</span><div><a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a></div></div>';
-      if (a) info += '<div class="irow"><span>Website</span><div><a target="_blank" rel="noopener" href="' + esc(a) + '">' + esc(a.replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</a></div></div>';
+      if (ph) info += '<div class="irow"><span>' + TR('Phone', 'Phone') + '</span><div><a href="tel:' + esc(ph) + '">' + esc(d.phone) + '</a></div></div>';
+      if (d.email) info += '<div class="irow"><span>' + TR('Email', 'Email') + '</span><div><a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a></div></div>';
+      if (a) info += '<div class="irow"><span>' + TR('Website', 'Website') + '</span><div><a target="_blank" rel="noopener" href="' + esc(a) + '">' + esc(a.replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</a></div></div>';
       var cover = photos[0] ? '<img class="cover" decoding="async" fetchpriority="high" alt="' + esc(photos[0].caption) + '" src="' + esc(photos[0].src) + '">' : '';
       return '<div class="hero dh">' + cover + '<div class="hb"><h1>' + esc(d.name) + '</h1><p>' + esc(d.city) + (d.tagline ? '. ' + esc(d.tagline) : '') + '</p><div>' + sampleTag(d) + verTag(d) + '</div></div></div>' +
         '<div class="acts">' + acts + '</div>' +
-        (d.live ? (d.confirmed ? '<div class="box"><span class="tag v">Confirmed by the dargah</span>' + (d.updated ? '<div class="muted">Last verified ' + esc(d.updated) + '</div>' : '') + '</div>' : '<div class="box"><b>Listed from public sources</b><div class="muted">This page has not been confirmed by the dargah yet. Dates and details may be incomplete.' + (d.source ? ' Source: ' + esc(d.source) + '.' : '') + ' To correct or remove this page, use Report.</div><a class="btn ghost sm" style="margin-top:8px" href="#/claim/d/' + esc(d.id) + '">Is this your dargah? Claim it</a></div>') : '') +
-        (about.length ? '<h2>About</h2><div class="box">' + about.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' : '') +
+        (d.live ? (d.confirmed ? '<div class="box"><span class="tag v">' + TR('Confirmed by the dargah', 'Dargah se tasdeeq shuda') + '</span>' + (d.updated ? '<div class="muted">Last verified ' + esc(d.updated) + '</div>' : '') + '</div>' : '<div class="box"><b>' + TR('Listed from public sources', 'Awami maloomat se darj') + '</b><div class="muted">This page has not been confirmed by the dargah yet. Dates and details may be incomplete.' + (d.source ? ' Source: ' + esc(d.source) + '.' : '') + ' To correct or remove this page, use Report.</div><a class="btn ghost sm" style="margin-top:8px" href="#/claim/d/' + esc(d.id) + '">' + TR('Is this your dargah? Claim it', 'Yeh aapki dargah hai? Iska intezam lein') + '</a></div>') : '') +
+        (about.length ? '<h2>' + TR('About', 'Taaruf') + '</h2><div class="box">' + about.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' : '') +
         (d.facts && d.facts.length ? '<div class="box facts">' + d.facts.map(function (f) { return '<div class="irow"><span>' + esc(f[0]) + '</span><div>' + esc(f[1]) + '</div></div>'; }).join('') + '</div>' : '') +
-        (info ? '<h2>Visit and contact</h2><div class="box facts">' + info + '</div>' : '<div class="box muted">Contact details have not been added yet. The keeper can send them through <a href="#/join"><b>Join</b></a>.</div>') +
-        (hasGeo ? '<div class="box mapbox" id="mapbox"><button class="btn ghost full" type="button" id="showmap" data-lat="' + d.lat + '" data-lon="' + d.lon + '">Show the map here</button><div class="muted">Loading the map shares your IP address with Google.</div></div>' : '') +
-        (m ? '<a class="btn ghost full" target="_blank" rel="noopener" href="' + esc(m) + '">Open in Google Maps</a>' : '') +
-        (d.events && d.events.length ? '<h2>Events</h2>' + d.events.map(function (e) { return '<div class="box"><b>' + esc(e.title) + '</b><div class="muted">' + esc(e.when) + (e.note ? '. ' + esc(e.note) : '') + '</div>' + (window.HubEngage ? HubEngage.eventNote(e) : '') + '</div>'; }).join('') : '') +
-        (photos.length ? '<h2>Photos</h2><div class="gal">' + photos.map(function (g) { return '<a class="gi" href="' + esc(g.src) + '" data-lb="' + esc(g.src) + '" data-cap="' + esc(g.caption) + '"><img loading="lazy" alt="' + esc(g.caption) + '" src="' + esc(g.src) + '"></a>'; }).join('') + '</div>' : '') +
-        (d.videos && d.videos.length ? '<h2>Videos</h2>' + d.videos.filter(function (v) { return /^[A-Za-z0-9_-]{11}$/.test(v.id || ''); }).map(function (v) { return '<div class="box"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(v.id) + '">▶ ' + esc(v.title) + '</a></div>'; }).join('') : '') +
-        (d.sources && d.sources.length ? '<h2>Sources</h2><div class="box muted">' + d.sources.map(function (x) { var u = safeUrl(x.url); return u ? '<div><a target="_blank" rel="noopener" href="' + esc(u) + '">' + esc(x.title) + '</a></div>' : ''; }).join('') + '</div>' : '') +
-        '<p class="muted">' + (d.updated ? 'Last updated ' + esc(d.updated) + '. ' : '') + 'Something wrong or out of date? <a href="#/report/d/' + esc(d.id) + '"><b>Tell us</b></a>.</p>';
+        (info ? '<h2>' + TR('Visit and contact', 'Ziyarat aur raabta') + '</h2><div class="box facts">' + info + '</div>' : '<div class="box muted">Contact details have not been added yet. The keeper can send them through <a href="#/join"><b>Join</b></a>.</div>') +
+        (hasGeo ? '<div class="box mapbox" id="mapbox"><button class="btn ghost full" type="button" id="showmap" data-lat="' + d.lat + '" data-lon="' + d.lon + '">' + TR('Show the map here', 'Naqsha yahan dikhayein') + '</button><div class="muted">Loading the map shares your IP address with Google.</div></div>' : '') +
+        (m ? '<a class="btn ghost full" target="_blank" rel="noopener" href="' + esc(m) + '">' + TR('Open in Google Maps', 'Google Maps mein kholein') + '</a>' : '') +
+        (d.events && d.events.length ? '<h2>' + TR('Events', 'Urs aur mehfil') + '</h2>' + d.events.map(function (e) { return '<div class="box"><b>' + esc(e.title) + '</b><div class="muted">' + esc(e.when) + (e.note ? '. ' + esc(e.note) : '') + '</div>' + (window.HubEngage ? HubEngage.eventNote(e) : '') + '</div>'; }).join('') : '') +
+        (photos.length ? '<h2>' + TR('Photos', 'Photos') + '</h2><div class="gal">' + photos.map(function (g) { return '<a class="gi" href="' + esc(g.src) + '" data-lb="' + esc(g.src) + '" data-cap="' + esc(g.caption) + '"><img loading="lazy" alt="' + esc(g.caption) + '" src="' + esc(g.src) + '"></a>'; }).join('') + '</div>' : '') +
+        (d.videos && d.videos.length ? '<h2>' + TR('Videos', 'Videos') + '</h2>' + d.videos.filter(function (v) { return /^[A-Za-z0-9_-]{11}$/.test(v.id || ''); }).map(function (v) { return '<div class="box"><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(v.id) + '">▶ ' + esc(v.title) + '</a></div>'; }).join('') : '') +
+        (d.sources && d.sources.length ? '<h2>' + TR('Sources', 'Maloomat kahan se') + '</h2><div class="box muted">' + d.sources.map(function (x) { var u = safeUrl(x.url); return u ? '<div><a target="_blank" rel="noopener" href="' + esc(u) + '">' + esc(x.title) + '</a></div>' : ''; }).join('') + '</div>' : '') +
+        '<p class="muted">' + (d.updated ? TR('Last updated ', 'Aakhri tabdeeli ') + esc(d.updated) + '. ' : '') + 'Something wrong or out of date? <a href="#/report/d/' + esc(d.id) + '"><b>' + TR('Tell us', 'Humein batayein') + '</b></a>.</p>';
     },
     shop: function (cat) {
       var known = D.categories.map(function (c) { return c.id; }), cats = D.categories.filter(function (c) { return D.products.some(function (p) { return p.cat === c.id; }); });
       D.products.forEach(function (p) { if (p.cat && known.indexOf(p.cat) < 0 && !cats.some(function (c) { return c.id === p.cat; })) cats.push({ id: p.cat, name: catName(p.cat) }); });
       var list = D.products.filter(function (p) { return !cat || p.cat === cat; });
-      return '<h1>The shop</h1><p class="muted">Independent vendors sell here, from attar and books to food, clothing and gifts. ' + esc(D.platform.name) + ' does not take payment or deliver: you send an order request and pay the vendor directly.</p><input class="search" id="q" type="search" placeholder="Search products and vendors" aria-label="Search the shop"><a class="btn ghost full" href="#/offers">This week\'s offers (Thursday to Thursday)</a>' + ads('shop') +
+      return '<h1>' + TR('The shop', 'Dukan') + '</h1><p class="muted">' + TR('Independent vendors sell here, from attar and books to food, clothing and gifts.', 'Yahan alag alag dukandar bechte hain: attar aur kitabon se le kar khana, kapde aur tohfe tak.') + ' ' + esc(D.platform.name) + TR(' does not take payment or deliver: you send an order request and pay the vendor directly.', ' paisa nahin leta aur delivery nahin karta: aap order ki darkhwast bhejte hain aur paisa seedha dukandar ko dete hain.') + '</p><input class="search" id="q" type="search" placeholder="' + TR('Search products and vendors', 'Saman aur dukandar dhoondein') + '" aria-label="' + TR('Search the shop', 'Dukan mein dhoondein') + '"><a class="btn ghost full" href="#/offers">This week\'s offers (Thursday to Thursday)</a>' + ads('shop') +
         '<div class="chips"><a class="chip' + (!cat ? ' on' : '') + '" href="#/shop">All</a>' + cats.map(function (c) { return '<a class="chip' + (cat === c.id ? ' on' : '') + '" href="#/shop/' + esc(c.id) + '">' + esc(c.name) + '</a>'; }).join('') + '</div>' +
         '<div id="plist">' + shopGrid(list) + '</div><h2>Vendors</h2><div class="list">' + D.vendors.map(function (v) { return '<a href="#/v/' + esc(v.id) + '"><span>' + esc(v.name) + '<br><small class="muted">' + esc(v.city) + '</small></span><i>›</i></a>'; }).join('') + '</div><p class="muted">Sell something different? <a href="#/sell"><b>Sell on the hub</b></a>. Any kind of halal product or service is welcome.</p>';
     },
@@ -130,7 +148,7 @@
     },
     vendor: function (id) {
       var v = vendor(id); if (!v) return nf();
-      return '<div class="hero"><h1>' + esc(v.name) + '</h1><p>' + esc(v.city) + '</p><div>' + sampleTag(v) + verTag(v) + '</div></div><div class="box">' + esc(v.about) + (v.delivery ? '<div class="muted">Delivery: ' + esc(v.delivery) + '</div>' : '') + '</div>' + vendorActs(v) + (v.address ? '<div class="box"><b>Visit the shop</b><div class="muted">' + esc(v.address) + '</div>' + (window.HubOffers ? HubOffers.visitRow(v) : '') + '</div>' : '') + (window.HubOffers ? HubOffers.vendorBlock(v.id) : '') + (window.HubEngage ? '<div class="two">' + HubEngage.followBtn('v', v.id, 'btn ghost') + '<button class="btn ghost" type="button" id="shr" data-t="' + esc(v.name) + '" data-x="' + esc(v.name + ' on ' + D.platform.name + ':') + '">Share</button></div>' : '') + '<h2>Products</h2><div class="grid">' + D.products.filter(function (p) { return p.vendor === id; }).map(card).join('') + '</div>' + (v.live ? '<p class="muted"><a href="#/report/v/' + esc(v.id) + '">Report this vendor</a>' + (String(v.id).indexOf('imp-') === 0 ? ' · Listed by Dargah Hub. <a href="#/claim/v/' + esc(v.id) + '"><b>Is this your shop? Claim it</b></a>' : '') + '</p>' : '');
+      return '<div class="hero"><h1>' + esc(v.name) + '</h1><p>' + esc(v.city) + '</p><div>' + sampleTag(v) + verTag(v) + '</div></div><div class="box">' + esc(v.about) + (v.delivery ? '<div class="muted">Delivery: ' + esc(v.delivery) + '</div>' : '') + '</div>' + vendorActs(v) + (v.address ? '<div class="box"><b>Visit the shop</b><div class="muted">' + esc(v.address) + '</div>' + (window.HubOffers ? HubOffers.visitRow(v) : '') + '</div>' : '') + (window.HubOffers ? HubOffers.vendorBlock(v.id) : '') + (window.HubEngage ? '<div class="two">' + HubEngage.followBtn('v', v.id, 'btn ghost') + '<button class="btn ghost" type="button" id="shr" data-t="' + esc(v.name) + '" data-x="' + esc(v.name + ' on ' + D.platform.name + ':') + '">' + TR('Share', 'Share karein') + '</button></div>' : '') + '<h2>Products</h2><div class="grid">' + D.products.filter(function (p) { return p.vendor === id; }).map(card).join('') + '</div>' + (v.live ? '<p class="muted"><a href="#/report/v/' + esc(v.id) + '">Report this vendor</a>' + (String(v.id).indexOf('imp-') === 0 ? ' · Listed by Dargah Hub. <a href="#/claim/v/' + esc(v.id) + '"><b>Is this your shop? Claim it</b></a>' : '') + '</p>' : '');
     },
     join: function () {
       var mail = 'mailto:' + encodeURIComponent(D.platform.contact || '') + '?subject=';
@@ -177,6 +195,8 @@
   }
   function nf() { return '<h2>Not found</h2><p><a href="#/">Go home</a></p>'; }
 
+  /* English or Roman Urdu (js/lang.js). Untranslated text falls back to English. */
+  function TR(en, ur) { return window.HubLang ? window.HubLang.T(en, ur) : en; }
   var TITLES = { adminmoon: 'Moon sighting', adminupload: 'Upload dargahs', adminplans: 'Plans and ads', home: 'Dargah Hub', dargahs: 'Dargahs', d: 'Dargah', shop: 'Shop', p: 'Product', v: 'Vendor', tools: 'Tools', more: 'More', join: 'Join', advertise: 'Advertise', cart: 'Cart' };
   var TAB = { sell: 'more', admin: 'more', home: 'home', dargahs: 'dargahs', d: 'dargahs', shop: 'shop', p: 'shop', v: 'shop', tools: 'tools', prayer: 'tools', qibla: 'tools', tasbeeh: 'tools', duas: 'tools', calendar: 'tools', iman: 'tools', more: 'more', join: 'more', advertise: 'more', cart: 'shop', offers: 'shop', mycodes: 'shop', myoffers: 'more', adminoffers: 'more', upcoming: 'dargahs', following: 'more', saved: 'shop', order: 'more', orders: 'more', report: 'more', contact: 'more', claim: 'more', mydargah: 'more' };
   var timer = null;

@@ -6,6 +6,8 @@
   function note(t, ok) { return '<div class="note ' + (ok ? 'ok' : 'err') + '" role="status">' + esc(t) + '</div>'; }
   function on() { return !!(DB && DB.mode !== 'off'); }
   function user() { return DB && DB.user; }
+  /* English or Roman Urdu (js/lang.js); untranslated text falls back to English. */
+  function TR(en, ur) { return window.HubLang ? window.HubLang.T(en, ur) : en; }
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function uniq(a) { var o = {}; return a.filter(function (x) { if (o[x]) return false; o[x] = 1; return true; }); }
@@ -52,7 +54,7 @@
   if (DB) DB.onAuth(function (u) { if (u) sync(); else last = ''; label(); });
   window.addEventListener('hashchange', function () { later(); label(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) push(); });
-  function label() { var el = document.getElementById('acct'); if (el) el.textContent = user() ? 'My account (' + (user().email || 'signed in') + ')' : 'Sign in or create account'; }
+  function label() { var el = document.getElementById('acct'); if (el) el.textContent = user() ? TR('My account', 'Mera account') + ' (' + (user().email || TR('signed in', 'sign in kiya')) + ')' : TR('Sign in or create account', 'Sign in karein ya account banayein'); }
 
   function hint() {
     if (!on()) return 'Kept on this phone only.';

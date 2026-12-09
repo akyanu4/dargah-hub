@@ -3,6 +3,8 @@
    and the optional "Get offer alerts" button (OneSignal web push). Payment is never taken here. */
 (function (root) {
   'use strict';
+  /* English or Roman Urdu (js/lang.js); untranslated text falls back to English. */
+  function TR(en, ur) { return window.HubLang ? window.HubLang.T(en, ur) : en; }
   var S = root.HubScreens = root.HubScreens || {}, DB = root.HubDB;
   function H() { return root.HubApp; }
   function D() { return H().D(); }
@@ -177,7 +179,7 @@
       var ws = weeks(), cur = 0, box = view.querySelector('#ov2');
       function draw() {
         var w = ws[cur], list = offersFor(w.key);
-        box.innerHTML = '<div class="hero"><h1>Offers this week</h1><p>New offers start every Thursday and run until the next Thursday. Visit the shop or message the vendor.</p></div>' + alertCard() +
+        box.innerHTML = '<div class="hero"><h1>' + TR('Offers this week', 'Is hafte ke offers') + '</h1><p>' + TR('New offers start every Thursday and run until the next Thursday. Visit the shop or message the vendor.', 'Naye offers har jumeraat se shuru hote hain aur agli jumeraat tak chalte hain. Dukan jayein ya dukandar ko message karein.') + '</p></div>' + alertCard() +
           '<div class="chips" id="och">' + ws.map(function (x, i) { return '<a class="chip' + (i === cur ? ' on' : '') + '" role="button" data-w="' + i + '">' + esc(x.name) + '</a>'; }).join('') + '</div>' +
           '<div class="muted" style="margin-bottom:8px"><b>' + esc(w.range) + '</b></div>' +
           (list.length ? list.map(offerCard).join('') : '<div class="box">No offers ' + (cur ? 'posted for next week yet' : 'this week yet') + '. Vendors can post theirs from <a href="#/myoffers"><b>Weekly offers</b></a> in their shop page.</div>') +
