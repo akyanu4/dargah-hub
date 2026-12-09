@@ -72,15 +72,15 @@
         ['#/offers', 'Weekly offers', 'Haftawar offers', ''],
         ['#/mycodes', 'My saved deals', 'Mere mehfooz deals', ''],
         ['#/upcoming', 'Upcoming Urs and events', 'Aane wale urs aur mehfil', ''],
-        ['#/following', 'Following', 'Jinhein follow kiya', ''],
+        ['#/following', TR('Following', 'Follow kiya'), 'Jinhein follow kiya', ''],
         ['#/saved', 'Saved items', 'Mehfooz saman', ''],
         ['#/cart', 'My cart', 'Mera cart', ''],
-        ['#/orders', 'My orders', 'Mere orders', ''],
+        ['#/orders', TR('My orders', 'Mere orders'), 'Mere orders', ''],
         ['#/sell', 'Sell on Dargah Hub', 'Dargah Hub par bechein', ''],
         ['#/join', 'List your dargah', 'Apni dargah darj karein', ''],
         ['#/mydargah', 'Keeper: edit my dargah page', 'Zimmedar: meri dargah ka page badlein', ''],
         ['#/advertise', 'Advertise', 'Ishtihar dein', ''],
-        ['#/contact', 'Contact and complaints', 'Raabta aur shikayat', ''],
+        ['#/contact', TR('Contact and complaints', 'Raabta aur shikayat'), 'Raabta aur shikayat', ''],
         ['terms.html', 'Terms', 'Sharaait', ''],
         ['privacy.html', 'Privacy', 'Privacy', '']
       ];
@@ -128,7 +128,7 @@
       var list = D.products.filter(function (p) { return !cat || p.cat === cat; });
       return '<h1>' + TR('The shop', 'Dukan') + '</h1><p class="muted">' + TR('Independent vendors sell here, from attar and books to food, clothing and gifts.', 'Yahan alag alag dukandar bechte hain: attar aur kitabon se le kar khana, kapde aur tohfe tak.') + ' ' + esc(D.platform.name) + TR(' does not take payment or deliver: you send an order request and pay the vendor directly.', ' paisa nahin leta aur delivery nahin karta: aap order ki darkhwast bhejte hain aur paisa seedha dukandar ko dete hain.') + '</p><input class="search" id="q" type="search" placeholder="' + TR('Search products and vendors', 'Saman aur dukandar dhoondein') + '" aria-label="' + TR('Search the shop', 'Dukan mein dhoondein') + '"><a class="btn ghost full" href="#/offers">This week\'s offers (Thursday to Thursday)</a>' + ads('shop') +
         '<div class="chips"><a class="chip' + (!cat ? ' on' : '') + '" href="#/shop">All</a>' + cats.map(function (c) { return '<a class="chip' + (cat === c.id ? ' on' : '') + '" href="#/shop/' + esc(c.id) + '">' + esc(c.name) + '</a>'; }).join('') + '</div>' +
-        '<div id="plist">' + shopGrid(list) + '</div><h2>Vendors</h2><div class="list">' + D.vendors.map(function (v) { return '<a href="#/v/' + esc(v.id) + '"><span>' + esc(v.name) + '<br><small class="muted">' + esc(v.city) + '</small></span><i>›</i></a>'; }).join('') + '</div><p class="muted">Sell something different? <a href="#/sell"><b>Sell on the hub</b></a>. Any kind of halal product or service is welcome.</p>';
+        '<div id="plist">' + shopGrid(list) + '</div><h2>' + TR('Vendors', 'Dukandar') + '</h2><div class="list">' + D.vendors.map(function (v) { return '<a href="#/v/' + esc(v.id) + '"><span>' + esc(v.name) + '<br><small class="muted">' + esc(v.city) + '</small></span><i>›</i></a>'; }).join('') + '</div><p class="muted">Sell something different? <a href="#/sell"><b>Sell on the hub</b></a>. Any kind of halal product or service is welcome.</p>';
     },
     product: function (id) {
       var p = D.products.filter(function (x) { return x.id === id; })[0]; if (!p) return nf(); var v = vendor(p.vendor), i0 = D.products.indexOf(p), wa = v ? String(v.whatsapp || '').replace(/\D/g, '') : '';
@@ -148,18 +148,18 @@
     },
     vendor: function (id) {
       var v = vendor(id); if (!v) return nf();
-      return '<div class="hero"><h1>' + esc(v.name) + '</h1><p>' + esc(v.city) + '</p><div>' + sampleTag(v) + verTag(v) + '</div></div><div class="box">' + esc(v.about) + (v.delivery ? '<div class="muted">Delivery: ' + esc(v.delivery) + '</div>' : '') + '</div>' + vendorActs(v) + (v.address ? '<div class="box"><b>Visit the shop</b><div class="muted">' + esc(v.address) + '</div>' + (window.HubOffers ? HubOffers.visitRow(v) : '') + '</div>' : '') + (window.HubOffers ? HubOffers.vendorBlock(v.id) : '') + (window.HubEngage ? '<div class="two">' + HubEngage.followBtn('v', v.id, 'btn ghost') + '<button class="btn ghost" type="button" id="shr" data-t="' + esc(v.name) + '" data-x="' + esc(v.name + ' on ' + D.platform.name + ':') + '">' + TR('Share', 'Share karein') + '</button></div>' : '') + '<h2>Products</h2><div class="grid">' + D.products.filter(function (p) { return p.vendor === id; }).map(card).join('') + '</div>' + (v.live ? '<p class="muted"><a href="#/report/v/' + esc(v.id) + '">Report this vendor</a>' + (String(v.id).indexOf('imp-') === 0 ? ' · Listed by Dargah Hub. <a href="#/claim/v/' + esc(v.id) + '"><b>Is this your shop? Claim it</b></a>' : '') + '</p>' : '');
+      return '<div class="hero"><h1>' + esc(v.name) + '</h1><p>' + esc(v.city) + '</p><div>' + sampleTag(v) + verTag(v) + '</div></div><div class="box">' + esc(v.about) + (v.delivery ? '<div class="muted">Delivery: ' + esc(v.delivery) + '</div>' : '') + '</div>' + vendorActs(v) + (v.address ? '<div class="box"><b>Visit the shop</b><div class="muted">' + esc(v.address) + '</div>' + (window.HubOffers ? HubOffers.visitRow(v) : '') + '</div>' : '') + (window.HubOffers ? HubOffers.vendorBlock(v.id) : '') + (window.HubEngage ? '<div class="two">' + HubEngage.followBtn('v', v.id, 'btn ghost') + '<button class="btn ghost" type="button" id="shr" data-t="' + esc(v.name) + '" data-x="' + esc(v.name + ' on ' + D.platform.name + ':') + '">' + TR('Share', 'Share karein') + '</button></div>' : '') + '<h2>' + TR('Products', 'Saman') + '</h2><div class="grid">' + D.products.filter(function (p) { return p.vendor === id; }).map(card).join('') + '</div>' + (v.live ? '<p class="muted"><a href="#/report/v/' + esc(v.id) + '">Report this vendor</a>' + (String(v.id).indexOf('imp-') === 0 ? ' · Listed by Dargah Hub. <a href="#/claim/v/' + esc(v.id) + '"><b>Is this your shop? Claim it</b></a>' : '') + '</p>' : '');
     },
     join: function () {
       var mail = 'mailto:' + encodeURIComponent(D.platform.contact || '') + '?subject=';
       return '<div class="hero"><h1>Join ' + esc(D.platform.name) + '</h1><p>Two ways in. Both start with a short email, and we approve every listing by hand.</p></div>' +
-        '<h2>Keep a dargah</h2><div class="box"><ul><li>A page with your name, photos, events, videos and map pin.</li><li>The basic listing is free. Notifications and extra media are optional.</li></ul><div class="muted">Send your dargah name, city, a short About text, photos you own, and the keeper\'s contact.</div><a class="btn full" href="' + mail + encodeURIComponent('List our dargah') + '">Email to list your dargah</a></div>' +
-        '<h2>Sell as a vendor</h2><div class="box"><ul><li>Sell anything halal: products, food, clothing, books, gifts or services. Send buyers to your own checkout or WhatsApp.</li><li>A yearly listing fee. Featured placement is optional and always marked Sponsored.</li><li>You are the seller and handle delivery and returns.</li></ul><a class="btn full" href="#/sell">Sell on the hub</a></div>' +
-        '<h2>How it works</h2><div class="steps"><div>You email us your details.</div><div>We check who you are and approve your listing.</div><div>Your page goes live on the hub.</div></div><p class="muted">Read the <a href="terms.html"><b>terms</b></a> first.</p>';
+        '<h2>' + TR('Keep a dargah', 'Dargah ke zimmedar hain') + '</h2><div class="box"><ul><li>A page with your name, photos, events, videos and map pin.</li><li>The basic listing is free. Notifications and extra media are optional.</li></ul><div class="muted">Send your dargah name, city, a short About text, photos you own, and the keeper\'s contact.</div><a class="btn full" href="' + mail + encodeURIComponent('List our dargah') + '">Email to list your dargah</a></div>' +
+        '<h2>' + TR('Sell as a vendor', 'Dukandar ban kar bechein') + '</h2><div class="box"><ul><li>Sell anything halal: products, food, clothing, books, gifts or services. Send buyers to your own checkout or WhatsApp.</li><li>A yearly listing fee. Featured placement is optional and always marked Sponsored.</li><li>You are the seller and handle delivery and returns.</li></ul><a class="btn full" href="#/sell">Sell on the hub</a></div>' +
+        '<h2>' + TR('How it works', 'Yeh kaise chalta hai') + '</h2><div class="steps"><div>You email us your details.</div><div>We check who you are and approve your listing.</div><div>Your page goes live on the hub.</div></div><p class="muted">Read the <a href="terms.html"><b>terms</b></a> first.</p>';
     },
     advertise: function () {
-      return '<div class="hero"><h1>Be seen by the community</h1><p>Every ad is labelled Sponsored and never shown on Qur\'an or prayer content.</p></div>' +
-        '<h2>Where your ad can appear</h2><table><tr><th>Slot</th><th>Where</th></tr><tr><td>Home banner</td><td>Top of the home page</td></tr><tr><td>Shop banner</td><td>Top of the shop</td></tr><tr><td>Featured product</td><td>First in its category</td></tr><tr><td>Dargah sponsor line</td><td>An event or page, with the dargah\'s consent</td></tr></table>' +
+      return '<div class="hero"><h1>' + TR('Be seen by the community', 'Logon tak pohnchein') + '</h1><p>Every ad is labelled Sponsored and never shown on Qur\'an or prayer content.</p></div>' +
+        '<h2>' + TR('Where your ad can appear', 'Aapka ishtihar kahan aa sakta hai') + '</h2><table><tr><th>Slot</th><th>Where</th></tr><tr><td>Home banner</td><td>Top of the home page</td></tr><tr><td>Shop banner</td><td>Top of the shop</td></tr><tr><td>Featured product</td><td>First in its category</td></tr><tr><td>Dargah sponsor line</td><td>An event or page, with the dargah\'s consent</td></tr></table>' +
         '<p class="muted">Prices are set per slot. Ask for the current rate card.</p><a class="btn full" href="mailto:' + encodeURIComponent(D.platform.contact || '') + '?subject=Advertise">Ask about advertising</a>';
     }
   };
@@ -193,7 +193,7 @@
     if (ph) a += '<a class="btn ghost full" href="tel:' + esc(ph) + '">Call</a>';
     return a;
   }
-  function nf() { return '<h2>Not found</h2><p><a href="#/">Go home</a></p>'; }
+  function nf() { return '<h2>' + TR('Not found', 'Nahin mila') + '</h2><p><a href="#/">Go home</a></p>'; }
 
   /* English or Roman Urdu (js/lang.js). Untranslated text falls back to English. */
   function TR(en, ur) { return window.HubLang ? window.HubLang.T(en, ur) : en; }

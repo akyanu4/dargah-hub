@@ -2,6 +2,8 @@
    dargahs near me, following dargahs and shops, saved items, and sharing. Everything is stored on the device only. */
 (function (root) {
   'use strict';
+  /* English or Roman Urdu (js/lang.js); untranslated text falls back to English. */
+  function TR(en, ur) { return window.HubLang ? window.HubLang.T(en, ur) : en; }
   var S = root.HubScreens = root.HubScreens || {}, mem = {};
   function H() { return root.HubApp; }
   function D() { return H().D(); }
@@ -97,7 +99,7 @@
   function toggleSave(id) { var a = saved(), i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else a.unshift(id); lsSet('hub_saved', a.slice(0, 100)); return i < 0; }
   function followBtn(kind, id, cls) {
     var on = isFollow(kind, id);
-    return '<button class="' + (cls || 'act') + '" type="button" data-follow="' + kind + ':' + esc(id) + '" aria-pressed="' + on + '">' + (cls ? '' : '<i>' + (on ? '★' : '☆') + '</i>') + (on ? 'Following' : 'Follow') + '</button>';
+    return '<button class="' + (cls || 'act') + '" type="button" data-follow="' + kind + ':' + esc(id) + '" aria-pressed="' + on + '">' + (cls ? '' : '<i>' + (on ? '★' : '☆') + '</i>') + (on ? TR('Following', 'Follow kiya') : 'Follow') + '</button>';
   }
   function saveBtn(id) { var on = saved().indexOf(id) >= 0; return '<button class="btn ghost full" type="button" data-save="' + esc(id) + '" aria-pressed="' + on + '">' + (on ? '♥ Saved' : '♡ Save for later') + '</button>'; }
 
@@ -105,7 +107,7 @@
     var b = e.target.closest && e.target.closest('[data-follow]');
     if (b) {
       var p = b.getAttribute('data-follow').split(':'), on = toggleFollow(p[0], p.slice(1).join(':')), plain = b.className.indexOf('act') < 0 || b.className === 'btn ghost sm';
-      b.setAttribute('aria-pressed', on); b.innerHTML = (b.className === 'act' ? '<i>' + (on ? '★' : '☆') + '</i>' : '') + (on ? 'Following' : 'Follow'); return;
+      b.setAttribute('aria-pressed', on); b.innerHTML = (b.className === 'act' ? '<i>' + (on ? '★' : '☆') + '</i>' : '') + (on ? TR('Following', 'Follow kiya') : 'Follow'); return;
     }
     b = e.target.closest && e.target.closest('[data-save]');
     if (b) { var s = toggleSave(b.getAttribute('data-save')); b.setAttribute('aria-pressed', s); b.textContent = s ? '♥ Saved' : '♡ Save for later'; }
@@ -138,7 +140,7 @@
     return { title: 'Dargahs', html: '<input class="search" id="dq" type="search" placeholder="Search dargahs by name or city" aria-label="Search dargahs"><div class="chips" id="dch"></div><div id="dmsg"></div><div class="dgl" id="dl"></div><p class="muted">Are you a keeper? <a href="#/join"><b>List your dargah</b></a>.</p>',
       bind: function (view) {
         var mode = 'all', q = '', msg = view.querySelector('#dmsg'), list = view.querySelector('#dl'), chips = view.querySelector('#dch');
-        var MODES = [['all', 'All'], ['near', 'Near me'], ['follow', 'Following'], ['conf', 'Confirmed']];
+        var MODES = [['all', TR('All', 'Sab')], ['near', TR('Near me', 'Mere qareeb')], ['follow', TR('Following', 'Follow kiya')], ['conf', TR('Confirmed', 'Tasdeeq shuda')]];
         function draw() {
           var f = follows(), d = D().dargahs.slice(), nearOn = mode === 'near' && pos();
           chips.innerHTML = MODES.map(function (m) { return '<a class="chip' + (mode === m[0] ? ' on' : '') + '" role="button" data-m="' + m[0] + '">' + m[1] + '</a>'; }).join('');
@@ -174,9 +176,9 @@
       } };
   };
   S.following = function () {
-    return { title: 'Following', html: '<div id="fv"></div>', bind: function (view) {
+    return { title: TR('Following', 'Follow kiya'), html: '<div id="fv"></div>', bind: function (view) {
       var f = follows(), dg = D().dargahs.filter(function (x) { return f.d.indexOf(x.id) >= 0; }), vs = (D().vendors || []).filter(function (x) { return f.v.indexOf(x.id) >= 0; }), ev = upcoming({ maxDays: 365, onlyFollowed: true });
-      view.querySelector('#fv').innerHTML = '<h1>Following</h1><p class="muted">' + (window.HubAccount ? HubAccount.hint() : 'Kept on this phone only.') + '</p>' +
+      view.querySelector('#fv').innerHTML = '<h1>' + TR('Following', 'Follow kiya') + '</h1><p class="muted">' + (window.HubAccount ? HubAccount.hint() : 'Kept on this phone only.') + '</p>' +
         (ev.length ? '<h2>Coming up</h2><div class="dgl">' + ev.slice(0, 6).map(evRow).join('') + '</div>' : '') +
         '<h2>Dargahs</h2>' + (dg.length ? '<div class="dgl">' + dg.map(function (x, i) { return H().dcard(x, i); }).join('') + '</div>' : '<div class="box">None yet. Open a dargah and tap Follow.</div>') +
         '<h2>Shops</h2>' + (vs.length ? '<div class="list">' + vs.map(function (v) { return '<a href="#/v/' + esc(v.id) + '"><span>' + esc(v.name) + '<br><small class="muted">' + esc(v.city) + '</small></span><i>›</i></a>'; }).join('') + '</div>' : '<div class="box">None yet. Open a shop and tap Follow.</div>');
@@ -185,7 +187,7 @@
   S.saved = function () {
     return { title: 'Saved', html: '<div id="sv"></div>', bind: function (view) {
       var ids = saved(), ps = ids.map(function (id) { return D().products.filter(function (p) { return p.id === id; })[0]; }).filter(Boolean);
-      view.querySelector('#sv').innerHTML = '<h1>Saved items</h1><p class="muted">' + (window.HubAccount ? HubAccount.hint() : 'Kept on this phone only.') + '</p>' + (ps.length ? '<div class="grid">' + ps.map(function (p, i) { return H().card(p, i); }).join('') + '</div>' : '<div class="box">Nothing saved yet. Open an item and tap Save for later.<br><a href="#/shop"><b>Browse the shop</b></a></div>');
+      view.querySelector('#sv').innerHTML = '<h1>Saved items</h1><p class="muted">' + (window.HubAccount ? HubAccount.hint() : 'Kept on this phone only.') + '</p>' + (ps.length ? '<div class="grid">' + ps.map(function (p, i) { return H().card(p, i); }).join('') + '</div>' : '<div class="box">Nothing saved yet. Open an item and tap Save for later.<br><a href="#/shop"><b>' + TR('Browse the shop', 'Dukan dekhein') + '</b></a></div>');
     } };
   };
 

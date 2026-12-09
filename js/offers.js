@@ -66,7 +66,7 @@
     return { title: 'Saved deals', html: '<div id="mc"></div>', bind: function (view) {
       var box = view.querySelector('#mc'), l = myCodes();
       function st(r, c) { return r && r.status === 'redeemed' ? ['Used', ''] : r && r.status === 'attached' ? ['On an order', ''] : Date.now() >= until(c) ? ['Expired', ''] : ['Ready to use', ' v']; }
-      box.innerHTML = '<h1>My saved deals</h1><p class="muted">Kept on this phone only. Each deal can be used once, any day until the Wednesday before the next Thursday offers. Show the code at the shop.</p>' + (l.length ? l.map(function (c) { return '<div class="box" data-c="' + esc(c.code) + '"><div class="otop"><b>' + esc(c.title) + '</b><span class="tag" data-s>…</span></div><div class="muted">' + esc(c.vname) + '</div><div class="code sm">' + esc(showCode(c.code)) + '</div><div class="muted">Use by ' + esc(fmt(lastDay(c))) + ' (' + esc(left(c)) + ')</div>' + onlineNote(c) + (c.vendorId ? '<a href="#/v/' + esc(c.vendorId) + '">Open the shop</a>' : '') + '</div>'; }).join('') : '<div class="box">No saved deals yet. Open <a href="#/offers"><b>this week\'s offers</b></a> and tap Save this deal.</div>');
+      box.innerHTML = '<h1>' + TR('My saved deals', 'Mere mehfooz deals') + '</h1><p class="muted">Kept on this phone only. Each deal can be used once, any day until the Wednesday before the next Thursday offers. Show the code at the shop.</p>' + (l.length ? l.map(function (c) { return '<div class="box" data-c="' + esc(c.code) + '"><div class="otop"><b>' + esc(c.title) + '</b><span class="tag" data-s>…</span></div><div class="muted">' + esc(c.vname) + '</div><div class="code sm">' + esc(showCode(c.code)) + '</div><div class="muted">Use by ' + esc(fmt(lastDay(c))) + ' (' + esc(left(c)) + ')</div>' + onlineNote(c) + (c.vendorId ? '<a href="#/v/' + esc(c.vendorId) + '">Open the shop</a>' : '') + '</div>'; }).join('') : '<div class="box">No saved deals yet. Open <a href="#/offers"><b>this week\'s offers</b></a> and tap Save this deal.</div>');
       l.slice(0, 20).forEach(function (c) {
         var tag = box.querySelector('[data-c="' + c.code + '"] [data-s]');
         function paint(r) { var s = st(r, c); if (tag) { tag.textContent = s[0]; tag.className = 'tag' + s[1]; } }
@@ -197,7 +197,7 @@
       var box = view.querySelector('#mo'), vendor, list = null, msg = '', reds = [], rmsg = '', pending = null;
       function draw() {
         var ws = weeks();
-        box.innerHTML = '<p><a href="#/sell"><b>‹ Back to my shop</b></a></p><h1>Weekly offers</h1><p class="muted">Offers run Thursday to Thursday. We approve each one before people see it.</p>' +
+        box.innerHTML = '<p><a href="#/sell"><b>‹ Back to my shop</b></a></p><h1>' + TR('Weekly offers', 'Haftawar offers') + '</h1><p class="muted">Offers run Thursday to Thursday. We approve each one before people see it.</p>' +
           '<form class="box" id="rf"><b>Customer has a code?</b><div class="muted">Ask to see their code on their phone, type it here, and mark it used. Each code works once, on any day until Wednesday of the offer week.</div><label class="fld">Code<input id="rc" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="K7Q2-9MXD" required></label><button class="btn full" type="submit">Check code</button>' + rmsg + '</form>' +
           '<form class="box" id="of"><b>New offer</b><label class="fld">Offer title<input id="ot" maxlength="80" required placeholder="For example: 20% off all attars"></label>' +
           '<label class="fld">Discount tag (optional)<input id="od" maxlength="40" placeholder="Shown on the offer. Filled in for you if left empty"></label>' +
@@ -257,7 +257,7 @@
       }
       function draw() {
         var ws = weeks(), pend = os2.filter(function (o) { return o.status === 'pending'; }), live = os2.filter(function (o) { return o.status === 'approved' && o.week === ws[0].key; }), nxt = os2.filter(function (o) { return o.status === 'approved' && o.week === ws[1].key; }), old = os2.filter(function (o) { return o.status !== 'pending' && !(o.status === 'approved' && (o.week === ws[0].key || o.week === ws[1].key)); });
-        box.innerHTML = '<p><a href="#/admin"><b>‹ Admin</b></a></p><h1>Weekly offers</h1>' + msg +
+        box.innerHTML = '<p><a href="#/admin"><b>‹ Admin</b></a></p><h1>' + TR('Weekly offers', 'Haftawar offers') + '</h1>' + msg +
           '<h2>Moon sighting</h2><div class="box"><div class="muted">Urs dates follow the moon, and the moon committee may announce a different day from the one the app works out. That is set on its own screen now, by whoever looks after dargah pages.</div><a class="btn ghost full" href="#/adminmoon">Open moon sighting</a></div>' +
           '<h2>Automatic alerts</h2><form class="box" id="ea"><div class="muted">Every day at 10 am India time the app alerts everyone the day before an Urs or event listed on a dargah page, and on Thursday when offers start. Use this to see what would go out, or to send now.</div>' +
           '<label class="fld">Check which day<select id="ead"><option value="1">Tomorrow (what the daily alert uses)</option><option value="0">Today</option><option value="2">In 2 days</option><option value="3">In 3 days</option><option value="7">In 7 days</option></select></label>' +

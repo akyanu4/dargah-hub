@@ -112,3 +112,29 @@ test('images below the first screen are lazily loaded', () => {
   const unset = imgs.filter((t) => !/loading="(lazy|eager)"|fetchpriority="high"/.test(t));
   assert.deepEqual(unset, [], 'these images make no loading choice: ' + unset.join(' | '));
 });
+
+/* The Roman Urdu toggle. Text with no Roman Urdu must fall back to English so a part-translated
+   screen reads in English rather than showing blanks. */
+test('the language layer falls back to English and keeps the choice on the device', () => {
+  const l = fs.readFileSync(__dirname + '/../js/lang.js', 'utf8');
+  assert.match(l, /lang === 'ur' && ur \? ur : en/, 'missing Roman Urdu must fall back to English');
+  assert.match(l, /localStorage\.setItem\(KEY, l\)/);
+  assert.match(l, /HubApp\.route\(\)/, 'switching must redraw the screen');
+  assert.match(l, /data-lang/);
+});
+test('every screen file that translates text defines its own helper, so none calls a missing one', () => {
+  for (const f of ['js/app.js', 'js/orders.js', 'js/offers.js', 'js/dargahs.js', 'js/engage.js', 'js/account.js']) {
+    const s = fs.readFileSync(__dirname + '/../' + f, 'utf8');
+    if (/\bTR\(/.test(s)) assert.match(s, /function TR\(en, ur\)/, f + ' uses TR without defining it');
+  }
+});
+test('the translation helper is never confused with another name already in use', () => {
+  /* app.js already had a variable called T for the tools module; the language helper must not shadow it. */
+  const a = fs.readFileSync(__dirname + '/../js/app.js', 'utf8');
+  assert.match(a, /var T = root_tools\(\)/);
+  assert.ok(!/function T\(en, ur\)/.test(a), 'the language helper must not be named T in app.js');
+});
+test('lang.js is served and cached by the service worker', () => {
+  assert.match(fs.readFileSync(__dirname + '/../index.html', 'utf8'), /js\/lang\.js/);
+  assert.match(fs.readFileSync(__dirname + '/../sw.js', 'utf8'), /js\/lang\.js/);
+});
