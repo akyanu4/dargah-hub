@@ -72,15 +72,15 @@
         ['#/offers', 'Weekly offers', 'Haftawar offers', ''],
         ['#/mycodes', 'My saved deals', 'Mere mehfooz deals', ''],
         ['#/upcoming', 'Upcoming Urs and events', 'Aane wale urs aur mehfil', ''],
-        ['#/following', TR('Following', 'Follow kiya'), 'Jinhein follow kiya', ''],
+        ['#/following', 'Following', 'Jinhein follow kiya', ''],
         ['#/saved', 'Saved items', 'Mehfooz saman', ''],
         ['#/cart', 'My cart', 'Mera cart', ''],
-        ['#/orders', TR('My orders', 'Mere orders'), 'Mere orders', ''],
+        ['#/orders', 'My orders', 'Mere orders', ''],
         ['#/sell', 'Sell on Dargah Hub', 'Dargah Hub par bechein', ''],
         ['#/join', 'List your dargah', 'Apni dargah darj karein', ''],
         ['#/mydargah', 'Keeper: edit my dargah page', 'Zimmedar: meri dargah ka page badlein', ''],
         ['#/advertise', 'Advertise', 'Ishtihar dein', ''],
-        ['#/contact', TR('Contact and complaints', 'Raabta aur shikayat'), 'Raabta aur shikayat', ''],
+        ['#/contact', 'Contact and complaints', 'Raabta aur shikayat', ''],
         ['terms.html', 'Terms', 'Sharaait', ''],
         ['privacy.html', 'Privacy', 'Privacy', '']
       ];
